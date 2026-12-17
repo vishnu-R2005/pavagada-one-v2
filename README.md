@@ -1,4 +1,6 @@
 # Pavagada One
-Days 1–2 foundation. Node 24 with npm. Run npm ci, npm run db:init, npm test, npm run check, npm run build and npm start. The preview at localhost:3000 is static. No login or ordering yet.
-Database setup defaults to local.db. For a fresh Turso development database, configure TURSO_DATABASE_URL and TURSO_AUTH_TOKEN in the private .env.local file and run npm run db:init. Never commit credentials. Tests always use an isolated in-memory database.
-Day 3 covers authentication and permission checks. GoDaddy DNS waits until deployment.
+Mobile-first local shopping and cash-on-delivery pilot for Pavagada. Phase 1 provides account access. Shopping is not enabled.
+
+Use Node 24. Run npm ci, copy .env.example to .env.local for local development, then npm run db:init and npm run dev. The URL is http://localhost:3000. For a new Turso database set TURSO_DATABASE_URL and TURSO_AUTH_TOKEN privately before initialization. Never commit secrets or database files.
+
+Run npm test, npm run check and npm run build. Production requires HTTPS and explicit database configuration. Registration grants customer access only. Other roles require trusted provisioning. Phone numbers are identifiers and ownership is not verified. Before public deployment review rate limiting, recovery and account verification. Do not use real customer data during testing.

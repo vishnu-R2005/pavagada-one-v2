@@ -8,6 +8,6 @@ export function connect(url=process.env.TURSO_DATABASE_URL || 'file:local.db') {
 }
 export async function migrate(db) {
   await db.execute('PRAGMA foreign_keys=ON');
-  const sql=readFileSync(new URL('./001.sql',import.meta.url),'utf8');
+  const sql=['001.sql','002.sql'].map(f=>readFileSync(new URL(f,import.meta.url),'utf8')).join('\n');
   await db.batch(sql.split(';').map(s=>s.trim()).filter(Boolean),'write');
 }

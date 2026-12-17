@@ -1,1 +1,25 @@
 @import "tailwindcss";
+:root{--ink:#103831;--leaf:#006049;--lime:#dbf881;--round:16px}
+body{background:#f5f6ee;color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{display:grid;max-width:960px;margin:auto;min-height:100svh;align-content:center;padding:24px;grid-template-columns:1fr 1.1fr}
+aside,section{padding:clamp(25px,4vw,52px)}
+aside{display:flex;flex-direction:column;background:var(--leaf);color:white;border-radius:28px 0 0 28px;position:relative;overflow:hidden}
+svg{position:absolute;bottom:0;left:0;width:100%}
+section{background:white;border-radius:0 28px 28px 0}
+.brand{display:flex;align-items:center;gap:10px;font-size:22px;font-weight:800;letter-spacing:-1px}
+.brand span{background:var(--lime);color:var(--ink);padding:1px 12px;border-radius:12px;transform:rotate(-7deg)}
+.story{margin:52px 0 144px}
+h1,h2{font-weight:800;letter-spacing:-.045em;line-height:1.1;margin:12px 0}
+h1{font-size:34px}h2{font-size:48px}
+small{font-weight:750;letter-spacing:.1em;font-size:12px;color:var(--leaf)}
+aside small{color:var(--lime)}
+label,button,input{display:block;width:100%}
+label{margin-top:18px;font-size:14px;font-weight:650}
+input,button{padding:14px;border-radius:var(--round);font-size:16px;margin-top:6px}
+input{border:1px solid #9baea6;font-weight:400}
+button{background:var(--leaf);color:white;font-weight:700;cursor:pointer;margin:22px 0 14px}
+button:hover{background:var(--ink)}
+section a{color:var(--leaf);text-decoration:underline;font-weight:650;display:inline-block;padding:10px 0}
+:focus-visible{outline:3px solid #ef9032;outline-offset:3px}
+[role=alert]{color:#a02719;margin-top:12px}
+@media(max-width:740px){main{display:block;padding:0;background:white}aside,section{border-radius:0}aside{min-height:135px}svg{width:44%;left:auto;right:0}.story{display:none}.brand{z-index:1}section{max-width:500px;margin:auto}}
