@@ -25,3 +25,16 @@
 .store article b,.store article strong{display:block;font-size:19px}
 .store p,.grid span{color:#526861;font-size:14px}
 .store article strong{margin-top:16px}
+.store .links{margin-bottom:16px;gap:6px}
+.store .links a{padding:9px 13px;font-size:14px}
+.store .qty,.store .bar{display:flex;align-items:center;gap:12px;margin-top:12px;flex-wrap:wrap}
+.store .qty button{margin:0;min-width:44px}
+.store button:disabled{background:#e6ece6;color:#5e695e;cursor:default}
+.store .bar{position:sticky;bottom:12px;padding:16px 20px;color:white;background:#064c40;justify-content:space-between;border-radius:16px;text-decoration:none;box-shadow:0 4px 14px #062a2533}
+.store article{margin-bottom:10px}
+.checkout{display:grid;gap:18px;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));margin-top:20px}
+.checkout input,.checkout button{width:100%}
+.checkout .qty button{width:auto}
+.checkout nav{margin:14px 0}
+.store [role=alert]{background:#fff1d8;color:#812c0c;padding:14px;border-radius:14px}
+.store [role=status]{padding:18px;background:var(--lime);border-radius:16px;color:var(--ink);margin:14px 0}

@@ -1,3 +1,7 @@
+import {cookies} from 'next/headers';
+import {cookieName} from '../session';
+import {review,history} from '../../db/shop.mjs';
+import {Quantity,Summary,Orders,Checkout} from './basket';
 import type {Row} from '@libsql/client';
 import {redirect} from 'next/navigation';
 import {database,currentRole} from '../session';
@@ -14,12 +18,20 @@ export default async function Store({searchParams}:{searchParams:Promise<Params>
   const q=clean(raw.q),category=clean(raw.category),shop=clean(raw.shop);
   const url=(c:string,s:string)=>'/customer?'+new URLSearchParams({q,category:c,shop:s});
   const db=database();
-  const data=await catalog(db,{q,category,shop}).catch(()=>null).finally(()=>db.close());
+  const view=clean(raw.view);
+  const token=(await cookies()).get(cookieName)?.value;
+  const [basket,orders,data]=await Promise.all([
+   review(db,token),view==='orders'?history(db,token):Promise.resolve([]),
+   ['cart','orders'].includes(view)?Promise.resolve(null):catalog(db,{q,category,shop}).catch(()=>null)
+  ]).finally(()=>db.close());
   const filtered=Boolean(q||category||shop);
   return <div className={styles.store}>
     <header><a href="/customer" className="brand"><span>1</span>Pavagada One</a>
       <form action={signOut}><button>Sign out</button></form></header>
     <div className={styles.wrap}>
+      <nav className={styles.links}><a href="/customer">Shop</a><a href="/customer?view=cart">Cart ({basket.count})</a><a href="/customer?view=orders">Orders</a></nav>
+      {raw.error&&<p role="alert">{clean(raw.error)}</p>}
+      {view==='orders'?<Orders orders={orders} placed={clean(raw.placed)}/>:view==='cart'?<Checkout basket={basket} area={clean(raw.area)} selected={clean(raw.address)} edit={clean(raw.edit)}/>:<>
       <div className={styles.hero}>
         <small>PAVAGADA • KARNATAKA</small>
         <h1>Shop close to home.</h1>
@@ -46,8 +58,10 @@ export default async function Store({searchParams}:{searchParams:Promise<Params>
         <small>{String(i.category??'Local goods')}</small>
         <b>{String(i.name)}</b><p>{String(i.store)}</p>
         <strong>{money.format(Number(i.price_paise)/100)}</strong>
-        <span>{Number(i.stock)>0?'In stock':'Out of stock'}</span></article>)}</div>
+        <span>{Number(i.stock)>0?'In stock':'Out of stock'}</span>
+        <Quantity id={Number(i.id)} n={Number(basket.items.find((x:Row)=>x.id===i.id)?.quantity??0)} stock={Number(i.stock)} back={url(category,shop)}/></article>)}</div>
       {!data.items.length&&<p>No products available for this selection.</p>}</>}
       </>}
+    <Summary basket={basket}/></>}
     </div></div>
 }
