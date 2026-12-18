@@ -1,0 +1,77 @@
+name: Pavagada One CI and deployment
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      approve_sha:
+        description: "Approve production by entering the full tested main commit SHA"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+env:
+  NEXT_TELEMETRY_DISABLED: '1'
+
+jobs:
+  verify:
+    name: Test, type-check and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run check
+      - run: npm run build
+
+  deploy:
+    needs: verify
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      ((github.event_name == 'push' && vars.VERCEL_PREVIEW_ENABLED == 'true') ||
+       (github.event_name == 'workflow_dispatch' && inputs.approve_sha == github.sha &&
+        vars.VERCEL_PRODUCTION_ENABLED == 'true'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: ${{ github.event_name == 'workflow_dispatch' && 'production' || 'preview' }}
+    concurrency:
+      group: vercel-${{ github.event_name }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - run: npm install --global vercel@69.5.0
+      - name: Deploy tested main revision
+        shell: bash
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          : "${VERCEL_TOKEN:?Missing Vercel token}" "${VERCEL_ORG_ID:?Missing org}" "${VERCEL_PROJECT_ID:?Missing project}"
+          target=preview
+          flags=()
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            target=production
+            flags+=(--prod)
+          fi
+          vercel pull --yes --environment="$target" --token="$VERCEL_TOKEN"
+          vercel build "${flags[@]}" --token="$VERCEL_TOKEN"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA"
+          vercel deploy --prebuilt "${flags[@]}" --token="$VERCEL_TOKEN"
