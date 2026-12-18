@@ -11,7 +11,7 @@ async function customer(db,token){
  return person.id;
 }
 async function basket(db,id){
- const items=await rows(db,`SELECT p.id,p.name,p.price_paise,p.stock,c.shop_id,c.id cart_id,i.quantity,s.name store,s.approved
+ const items=await rows(db,`SELECT p.id,p.name,p.price_paise,p.stock,c.shop_id,c.id cart_id,i.quantity,s.name store,s.approved, NOT EXISTS(SELECT 1 FROM settings WHERE key='closed:'||s.id) available
  FROM carts c JOIN cart_items i ON c.id=i.cart_id JOIN products p ON p.id=i.product_id JOIN shops s ON s.id=c.shop_id
  WHERE c.customer_id=? ORDER BY p.id`,id);
  const subtotal=items.reduce((n,i)=>n+i.quantity*i.price_paise,0);
@@ -56,7 +56,7 @@ export async function change(db,token,input){
    const zone=b.zones.find(z=>z.area===input.area);
    check(address&&zone,'Choose a saved address and a valid delivery area.');
    const first=b.items[0];
-   check(first.approved,'This shop is unavailable.');
+   check(first.approved&&first.available,'This shop is unavailable.');
    const [order]=await run('INSERT INTO orders(customer_id,shop_id,address_snapshot,fee_paise) VALUES(?,?,?,?) RETURNING id',user,first.shop_id,address.address+', '+zone.area,zone.fee);
    orderId=order.id;
    for(const item of b.items){
@@ -69,11 +69,12 @@ export async function change(db,token,input){
    await run('DELETE FROM carts WHERE customer_id=?',user);
   }else{
    check(['add','less','remove'].includes(action));
-   const [product]=await run('SELECT p.id,p.stock,p.shop_id,s.approved FROM products p JOIN shops s ON p.shop_id=s.id WHERE p.id=?',input.id);
+   const [product]=await run(`SELECT p.id,p.stock,p.shop_id,s.approved, NOT EXISTS(SELECT 1 FROM settings WHERE key='closed:'||s.id) available FROM products p JOIN shops s ON p.shop_id=s.id WHERE p.id=?`,input.id);
    check(product);
    const b=await basket(tx,user);
    const old=b.items.find(i=>i.id===product.id);
    if(action==='add'){
+    check(product.available,"This shop is closed.");
     check(product.approved&&product.stock>(old?.quantity||0),'No more stock available.');
     check(!b.count||b.items[0].shop_id===product.shop_id,'One shop per order. Remove your current items before switching shops.');
     await run('INSERT INTO carts(customer_id,shop_id) VALUES(?,?) ON CONFLICT(customer_id) DO NOTHING',user,product.shop_id);
