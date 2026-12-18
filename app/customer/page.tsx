@@ -11,6 +11,14 @@ import styles from './store.module.css';
 type Params=Record<string,string|string[]|undefined>;
 const money=new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR',minimumFractionDigits:0});
 const clean=(v:Params[string])=>typeof v==='string'?v.trim().slice(0,80):'';
+function symbol(label:string){
+  const icons:[RegExp,string][]=[
+    [/milk|dairy/i,'🥛'],[/rice/i,'🍚'],[/tea|coffee/i,'☕'],[/bread|bakery/i,'🍞'],
+    [/tomato/i,'🍅'],[/onion/i,'🧅'],[/vegetable/i,'🥕'],[/fruit/i,'🍎'],
+    [/snack/i,'🍿'],[/egg/i,'🥚'],[/grocery|groceries|staples/i,'🌾']
+  ];
+  return icons.find(([match])=>match.test(label))?.[1]??'🛍️';
+}
 export default async function Store({searchParams}:{searchParams:Promise<Params>}){
   const role=await currentRole();
   if(role!=='customer')redirect(role?'/'+role:'/');
@@ -29,22 +37,25 @@ export default async function Store({searchParams}:{searchParams:Promise<Params>
     <header><a href="/customer" className="brand"><span>1</span>Pavagada One</a>
       <form action={signOut}><button>Sign out</button></form></header>
     <div className={styles.wrap}>
-      <nav className={styles.links}><a href="/customer">Shop</a><a href="/customer?view=cart">Cart ({basket.count})</a><a href="/customer?view=orders">Orders</a></nav>
+      <nav className={styles.links} aria-label="Customer navigation"><a href="/customer" aria-current={!["cart","orders"].includes(view)?"page":undefined}>Shop</a><a href="/customer?view=cart" aria-current={view==="cart"?"page":undefined}>Cart ({basket.count})</a><a href="/customer?view=orders" aria-current={view==="orders"?"page":undefined}>Orders</a></nav>
       {raw.error&&<p role="alert">{clean(raw.error)}</p>}
       {view==='orders'?<Orders orders={orders} placed={clean(raw.placed)}/>:view==='cart'?<Checkout basket={basket} area={clean(raw.area)} selected={clean(raw.address)} edit={clean(raw.edit)}/>:<>
       <div className={styles.hero}>
+        <svg viewBox="0 0 400 156" aria-hidden="true"><circle cx="293" cy="68" r="52" fill="#ffbd45"/><path fill="#31816a" d="M0 114L70 89 140 80 213 44 245 55 330 120 400 90V156H0Z"/><path fill="#123e38" d="M0 77L85 100 144 71 195 59V34H205V42H222V34H232V60L300 94 400 116V156H0Z"/><path fill="#fff5d8" d="M41 156V95H154V156H133V118H110V156Z"/><path fill="#ff865b" d="M20 101L40 70H156L175 101Z"/><path fill="#ffedcb" d="M50 101L62 70H79L75 101ZM105 101L102 70H121L131 101Z"/><path fill="#12453f" d="M54 115h42v29H54z"/></svg>
         <small>PAVAGADA • KARNATAKA</small>
-        <h1>Shop close to home.</h1>
+        <h1>Your local<br/>market.</h1>
         <form role="search" action="/customer">
-          <input name="q" aria-label="Search shops and products" maxLength={80} placeholder="Find a shop or product" defaultValue={q}/>
+          {shop&&<input type="hidden" name="shop" value={shop}/>}
+          {category&&<input type="hidden" name="category" value={category}/>}
+          <input type="search" name="q" aria-label="Search shops and products" maxLength={80} placeholder="Search shops & items" defaultValue={q}/>
           <button>Search</button>
         </form>
       </div>
       {!data?<p role="alert">The catalog could not load. <a href="/customer">Try again</a></p>:<>
       <h2>Categories</h2>
       <nav aria-label="Categories">
-        <a href={url('','')} aria-current={!category?'page':undefined}>All</a>
-        {data.groups.map((c:Row)=><a key={String(c.id)} href={url(String(c.id),'')} aria-current={category===String(c.id)?'page':undefined}>{String(c.name)}</a>)}
+        <a href={url('',shop)} aria-current={!category?'page':undefined}>All</a>
+        {data.groups.map((c:Row)=><a key={String(c.id)} href={url(String(c.id),shop)} aria-current={category===String(c.id)?'page':undefined}>{String(c.name)}</a>)}
       </nav>
       {filtered&&<p>{q&&<>Results for “{q}” · </>}<a href="/customer">Clear filters</a></p>}
       <h2>Local shops</h2>
@@ -54,7 +65,9 @@ export default async function Store({searchParams}:{searchParams:Promise<Params>
         <article><b>{filtered?'No matching shops':'Shops are coming to Pavagada'}</b>
         <p>{filtered?'Try a different name or category.':'Local shops will appear here once approved.'}</p></article>}
       {(data.stores.length>0||shop)&&<><h2>Products</h2>
-      <div className={styles.grid}>{data.items.map((i:Row)=><article key={String(i.id)}>
+      {basket.count>0&&<p>Shopping at {String(basket.items[0].store)} · One shop per order</p>}
+      <div className={styles.products}>{data.items.map((i:Row)=><article key={String(i.id)}>
+        <div aria-hidden="true" className={styles.tile}>{symbol(String(i.name)+' '+String(i.category))}</div>
         <small>{String(i.category??'Local goods')}</small>
         <b>{String(i.name)}</b><p>{String(i.store)}</p>
         <strong>{money.format(Number(i.price_paise)/100)}</strong>

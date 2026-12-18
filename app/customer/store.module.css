@@ -38,3 +38,39 @@
 .checkout nav{margin:14px 0}
 .store [role=alert]{background:#fff1d8;color:#812c0c;padding:14px;border-radius:14px}
 .store [role=status]{padding:18px;background:var(--lime);border-radius:16px;color:var(--ink);margin:14px 0}
+
+.store .links{position:sticky;top:0;z-index:3;background:#fafbf6;padding:8px 0}
+.store .links a{flex:1;text-align:center;min-height:44px;padding:11px 4px}
+.store nav a[aria-current=page],.grid a[aria-current=page]{background:var(--lime);border-color:#a5c654}
+.hero{position:relative;isolation:isolate;overflow:hidden;background:#064c40}
+.hero svg{width:72%;max-width:510px;left:auto;right:-2%;bottom:32%;z-index:-1}
+.hero h1{letter-spacing:-.055em;margin:10px 0 18px}
+.hero button{padding-inline:12px}
+.hero input{font-size:16px;width:0}
+.store nav[aria-label=Categories]{flex-wrap:nowrap;overflow:auto;padding:5px;scrollbar-width:thin}
+.store nav[aria-label=Categories] a{white-space:nowrap}
+.grid a{padding:14px;background:#fff;gap:8px}
+.grid a span{flex-shrink:0;color:var(--leaf)}
+.products{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(min(100%,176px),1fr));margin:12px 0}
+.products article{display:flex;flex-direction:column;padding:12px;margin:0}
+.products article b{font-size:16px;line-height:1.25}
+.products small{font-size:10px;margin:8px 0 4px}
+.products article strong{margin-top:auto;padding-top:12px}
+.products span{font-size:12px}
+.tile{background:#f1f5e7;border-radius:12px;display:grid;place-items:center;font-size:46px;min-height:92px}
+.products article:nth-child(3n+2) .tile{background:#fff2d9}
+.products article:nth-child(3n) .tile{background:#e7f4f1}
+.products .qty{justify-content:space-between;gap:2px}
+.products .qty button{padding:10px 0;min-height:44px}
+.products .qty button:only-of-type{width:100%}
+.checkout input{margin:6px 0 12px}
+.checkout button[value=place]{margin-top:16px}
+.checkout button[value=delete]{background:transparent;color:#a02719}
+.store .bar{bottom:max(12px,env(safe-area-inset-bottom))}
+@media(max-width:540px){
+ .products{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .products article{padding:9px}
+ .hero svg{width:65%;bottom:34%}
+ .store .bar{padding:14px;font-size:14px}
+ .store h1{font-size:28px}
+}

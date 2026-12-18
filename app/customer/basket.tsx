@@ -20,10 +20,11 @@ export function Orders({orders,placed}:{orders:Row[],placed:string}){
  const done=orders.find(o=>String(o.id)===placed);
  return <><h1>{done?'Order placed':'Your orders'}</h1>
  {done&&<p role="status">Order #{placed} was sent to {String(done.name)}. Pay {money(Number(done.total))} on delivery.</p>}
- {!orders.length&&<p>No orders yet.</p>}
+ {!orders.length&&<p>No orders yet. <a href="/customer">Explore local shops</a></p>}
  {orders.map(o=><article key={String(o.id)}><small>#{String(o.id)} · {String(o.status).replaceAll('_',' ').toUpperCase()}</small>
- <b>{String(o.name)}</b><p>{String(o.address_snapshot)}</p>
- <p>{String(o.count)} item(s) · Delivery {money(Number(o.fee_paise))}</p><strong>{money(Number(o.total))} · Cash on delivery</strong></article>)}</>
+ <b>{String(o.name)}</b>
+ <p>{new Date(String(o.created_at).replace(' ','T')+'Z').toLocaleString('en-IN',{timeZone:'Asia/Kolkata',dateStyle:'medium',timeStyle:'short'})}</p><p>{String(o.address_snapshot)}</p>
+ <p>{String(o.count)} {Number(o.count)===1?"item":"items"} · Delivery {money(Number(o.fee_paise))}</p><strong>{money(Number(o.total))} · Cash on delivery</strong></article>)}</>
 }
 export function Checkout({basket:b,area,selected,edit}:{basket:Basket,area:string,selected:string,edit:string}){
  if(!b.count)return <><h1>Your cart is empty</h1><a href="/customer">Browse shops</a></>;
@@ -43,11 +44,13 @@ export function Checkout({basket:b,area,selected,edit}:{basket:Basket,area:strin
  <form action={mutate} className={styles.qty}>
  <a href={link(String(a.id))}>{a===addr?'✓ Selected':'Use this'}</a>
  <a href={back+'&edit='+a.id}>Edit</a>
+ <input type="hidden" name="back" value={back}/>
  <input type="hidden" name="id" value={String(a.id)}/><button name="action" value="delete">Delete</button>
  </form></article>)}
  <form key={edit} action={mutate}>
+ <input type="hidden" name="back" value={link(String(editing?.id??''))}/>
  <input type="hidden" name="id" value={String(editing?.id??'')}/>
- <label>{editing?'Edit address':'New address'}<input name="address" defaultValue={String(editing?.address??'')} required minLength={6} maxLength={240} placeholder="House, street, village and landmark"/></label>
+ <label>{editing?'Edit address':'New address'}<input name="address" defaultValue={String(editing?.address??'')} required minLength={6} maxLength={240} placeholder="House, street and village"/></label>
  <button name="action" value="save">{editing?'Update address':'Save address'}</button>
  </form></div>
  <div><h2>Delivery area</h2>
@@ -58,6 +61,7 @@ export function Checkout({basket:b,area,selected,edit}:{basket:Basket,area:strin
  {zone&&<><p>Delivery · {money(zone.fee)}</p><strong>Pay on delivery · {money(b.subtotal+zone.fee)}</strong></>}
  {addr&&zone?<form action={mutate}>
  <p>Deliver to {String(addr.address)}, {zone.area}</p>
+ <input type="hidden" name="back" value={back}/>
  <input type="hidden" name="addressId" value={String(addr.id)}/>
  <input type="hidden" name="area" value={zone.area}/>
  <input type="hidden" name="revision" value={b.revision}/>
