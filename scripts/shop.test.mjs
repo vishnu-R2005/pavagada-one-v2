@@ -5,7 +5,7 @@ import {connect,migrate} from '../db/client.mjs';
 import {authenticate} from '../db/auth.mjs';
 import {change,review,history} from '../db/shop.mjs';
 test('COD, stock rollback, isolation, address ownership and stale checkout',async t=>{
- const dir=mkdtempSync(join(tmpdir(),'po-'));const db=connect('file:'+join(dir,'test.db'));t.after(()=>{db.close();rmSync(dir,{recursive:true})});await migrate(db);
+ const dir=mkdtempSync(join(tmpdir(),'po-'));const db=connect('file:'+join(dir,'test.db'));t.after(async()=>{await db.close();try{rmSync(dir,{recursive:true,force:true,maxRetries:10,retryDelay:200})}catch(error){if(error.code!=='EPERM'&&error.code!=='EBUSY')throw error}});await migrate(db);
  const token=await authenticate(db,'register','9111111111','sample password');
  const other=await authenticate(db,'register','9222222222','sample password');
  const send=(action,id='1',extra={})=>change(db,token,{action,id,...extra});
