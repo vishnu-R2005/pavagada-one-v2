@@ -1,3 +1,4 @@
+import {cancelPlaced,timelineSQL} from './orders.mjs';
 import {createHash} from 'node:crypto';
 const hash=x=>createHash('sha256').update(x).digest('hex');
 const rows=async(db,sql,...args)=>(await db.execute({sql,args})).rows;
@@ -41,7 +42,9 @@ export async function change(db,token,input){
   const run=(sql,...args)=>rows(tx,sql,...args);
   const {action}=input;
   let orderId;
-  if(action==='save'||action==='delete'){
+  if(action==='cancel'){
+   check(await cancelPlaced(tx,input.id,user),'This order is no longer available for cancellation.');
+  }else if(action==='save'||action==='delete'){
    if(action==='delete')await run('DELETE FROM addresses WHERE customer_id=? AND id=?',user,input.id);
    else{
     const text=String(input.address??'').trim();
@@ -93,8 +96,9 @@ export async function change(db,token,input){
 }
 export async function history(db,token){
  const user=await customer(db,token);
- return rows(db,`SELECT o.id,o.status,o.address_snapshot,o.fee_paise,o.created_at,s.name,
+ return rows(db,`SELECT o.id,o.status,${timelineSQL},o.address_snapshot,o.fee_paise,o.created_at,s.name,
+ json_group_array(json_object('name',p.name,'quantity',i.quantity,'price',i.unit_paise)) lines,
  sum(i.quantity*i.unit_paise)+o.fee_paise total,sum(i.quantity) count
- FROM orders o JOIN order_items i ON o.id=i.order_id JOIN shops s ON s.id=o.shop_id
+ FROM orders o JOIN order_items i ON o.id=i.order_id JOIN products p ON p.id=i.product_id JOIN shops s ON s.id=o.shop_id
  WHERE o.customer_id=? GROUP BY o.id ORDER BY o.id DESC`,user);
 }

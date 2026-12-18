@@ -1,3 +1,4 @@
+import {cancelPlaced,timelineSQL} from './orders.mjs';
 import {createHash} from 'node:crypto';
 export class MerchantError extends Error {}
 function requireThat(ok,message='Refresh the dashboard and try again.'){
@@ -20,7 +21,7 @@ export async function dashboard(db,token,selected){
  const [products,categories,orders]=await db.batch([
   {sql:'SELECT * FROM products WHERE shop_id=? ORDER BY name',args:[shop.id]},
   'SELECT * FROM categories ORDER BY name',
-  {sql:`SELECT o.id,o.status,o.created_at,group_concat(i.quantity||' × '||p.name,', ') items,
+  {sql:`SELECT o.id,o.status,${timelineSQL},o.created_at,group_concat(i.quantity||' × '||p.name,', ') items,
    sum(i.unit_paise*i.quantity) amount,c.collected_paise,c.shop_paise,c.handed_over_at,c.merchant_confirmed_at,c.verified_at
    FROM orders o JOIN order_items i ON i.order_id=o.id JOIN products p ON p.id=i.product_id
    LEFT JOIN cash_settlements c ON c.order_id=o.id WHERE o.shop_id=? GROUP BY o.id ORDER BY o.id DESC`,args:[shop.id]}
@@ -62,14 +63,14 @@ export async function manage(db,token,input){
      AND NOT EXISTS(SELECT 1 FROM order_items WHERE product_id=?)
      AND NOT EXISTS(SELECT 1 FROM cart_items WHERE product_id=?) RETURNING id`,id,shop,id,id);
     requireThat(removed.length,'This item may be in a cart or order. Set stock to zero instead.');
+   }else if(action==='reject'){
+    requireThat(await cancelPlaced(tx,id,uid,shop),'Order already updated or unavailable.');
    }else{
-    requireThat(['accept','reject','ready'].includes(action));
-    const next={accept:'accepted',reject:'cancelled',ready:'ready'}[action];
+    requireThat(['accept','ready'].includes(action));
+    const next={accept:'accepted',ready:'ready'}[action];
     const changed=await run('UPDATE orders SET status=? WHERE id=? AND shop_id=? AND status=? RETURNING id',next,id,shop,action==='ready'?'accepted':'placed');
     requireThat(changed.length,'Order already updated or unavailable.');
-    if(action==='reject')await run(`UPDATE products SET stock=stock+i.quantity FROM order_items i
-     WHERE i.order_id=? AND i.shop_id=? AND products.id=i.product_id AND products.shop_id=i.shop_id`,id,shop);
-    await run('INSERT INTO order_events(order_id,actor_id,event) VALUES(?,?,?)',id,uid,action==='reject'?'merchant_rejected':next);
+    await run('INSERT INTO order_events(order_id,actor_id,event) VALUES(?,?,?)',id,uid,next);
    }
   }
   await tx.commit();

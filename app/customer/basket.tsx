@@ -1,3 +1,4 @@
+import {OrderTimeline,statusText} from '../OrderTimeline';
 import type {Row} from '@libsql/client';
 import {mutate} from './mutate';
 import styles from './store.module.css';
@@ -16,15 +17,38 @@ export function Summary({basket:b}:{basket:Basket}){
  if(!b.count)return null;
  return <a className={styles.bar} href="/customer?view=cart"><span>{b.count} {b.count===1?'item':'items'} · {money(b.subtotal)}</span>View cart →</a>
 }
+type Line={name:string,quantity:number,price:number};
 export function Orders({orders,placed}:{orders:Row[],placed:string}){
- const done=orders.find(o=>String(o.id)===placed);
+ const done=orders.find(o=>String(o.id)===placed&&o.status==='placed');
+ const active=orders.filter(o=>!['cancelled','delivered'].includes(String(o.status)));
+ function card(o:Row){
+  const lines:Line[]=JSON.parse(String(o.lines));
+  return <article key={String(o.id)}>
+   <small>#{String(o.id)} · {statusText(o)}</small>
+   <b>{String(o.name)}</b>
+   <p>{new Date(String(o.created_at).replace(' ','T')+'Z').toLocaleString('en-IN',{timeZone:'Asia/Kolkata',dateStyle:'medium',timeStyle:'short'})}</p>
+   <p>{String(o.address_snapshot)}</p>
+   <ul className={styles.bill}>{lines.map((line,i)=><li key={i}><span>{line.quantity} × {line.name}</span><span>{money(line.price*line.quantity)}</span></li>)}
+   <li><span>Delivery</span><span>{money(Number(o.fee_paise))}</span></li></ul>
+   <strong>{o.status==='cancelled'?'No payment due':money(Number(o.total))+' · Cash on delivery'}</strong>
+   <OrderTimeline order={o}/>
+   {o.status==='placed'&&<details className={styles.cancel}>
+    <summary>Cancel order</summary>
+    <p>You can cancel before the shop accepts. This cannot be undone.</p>
+    <form action={mutate}>
+     <input type="hidden" name="back" value="/customer?view=orders"/>
+     <input type="hidden" name="id" value={String(o.id)}/>
+     <button name="action" value="cancel">Confirm cancellation</button>
+    </form>
+   </details>}
+  </article>
+ }
  return <><h1>{done?'Order placed':'Your orders'}</h1>
  {done&&<p role="status">Order #{placed} was sent to {String(done.name)}. Pay {money(Number(done.total))} on delivery.</p>}
- {!orders.length&&<p>No orders yet. <a href="/customer">Explore local shops</a></p>}
- {orders.map(o=><article key={String(o.id)}><small>#{String(o.id)} · {String(o.status).replaceAll('_',' ').toUpperCase()}</small>
- <b>{String(o.name)}</b>
- <p>{new Date(String(o.created_at).replace(' ','T')+'Z').toLocaleString('en-IN',{timeZone:'Asia/Kolkata',dateStyle:'medium',timeStyle:'short'})}</p><p>{String(o.address_snapshot)}</p>
- <p>{String(o.count)} {Number(o.count)===1?"item":"items"} · Delivery {money(Number(o.fee_paise))}</p><strong>{money(Number(o.total))} · Cash on delivery</strong></article>)}</>
+ {!orders.length?<p>No orders yet. <a href="/customer">Explore local shops</a></p>:<a href="/customer?view=orders">Refresh status</a>}
+ {active.length>0&&<><h2>In progress</h2>{active.map(card)}</>}
+ {orders.length>active.length&&<><h2>Past orders</h2>{orders.filter(o=>!active.includes(o)).map(card)}</>}
+ </>
 }
 export function Checkout({basket:b,area,selected,edit}:{basket:Basket,area:string,selected:string,edit:string}){
  if(!b.count)return <><h1>Your cart is empty</h1><a href="/customer">Browse shops</a></>;

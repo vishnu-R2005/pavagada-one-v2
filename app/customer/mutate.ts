@@ -16,5 +16,6 @@ export async function mutate(form:FormData){
   target=back+(back.includes('?')?'&':'?')+'error='+encodeURIComponent(e instanceof CheckoutError?e.message:'Unable to save. Check orders before retrying.');
  }finally{db.close()}
  revalidatePath('/customer');
+ if(['place','cancel'].includes(String(form.get('action'))))revalidatePath('/merchant');
  redirect(target);
 }

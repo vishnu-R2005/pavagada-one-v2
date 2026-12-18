@@ -1,3 +1,4 @@
+import {OrderTimeline,statusText} from '../OrderTimeline';
 import {cookies} from 'next/headers';
 import {redirect} from 'next/navigation';
 import {revalidatePath} from 'next/cache';
@@ -67,11 +68,12 @@ export default async function Merchant({searchParams}:{searchParams:Promise<Reco
  {active.map(o=><article key={String(o.id)}>
  <small>#{String(o.id)} · {o.status==='placed'?'NEW':o.status==='accepted'?'ACCEPTED':'READY FOR PICKUP'}</small>
  <h3>{String(o.items)}</h3><p>{date(o)} · Items {money(o.amount)}</p>
+ <OrderTimeline order={o}/>
  {o.status!=='ready'&&<form className={css.row} action={submit}>{fields(o.id)}
  {o.status==='placed'?<><button name="action" value="accept">Accept</button><button className={css.danger} name="action" value="reject">Reject</button></>:<button name="action" value="ready">Ready for pickup</button>}</form>}
  </article>)}
  <h2>Past orders</h2>
- {orders.filter(o=>!active.includes(o)).map(o=><article key={String(o.id)}>#{String(o.id)} · {String(o.status).replace('_',' ')} · {money(o.amount)}<p>{String(o.items)} · {date(o)}</p></article>)}
+ {orders.filter(o=>!active.includes(o)).map(o=><article key={String(o.id)}>#{String(o.id)} · {statusText(o)} · {money(o.amount)}<p>{String(o.items)} · {date(o)}</p><OrderTimeline order={o}/></article>)}
  </>:tab==='Products'?<>
  <h2>Inventory</h2><details open={!products.length}><summary>+ New product</summary>{product()}</details>
  {products.map(p=><details key={String(p.id)}><summary>{String(p.name)} · {money(p.price_paise)} · {Number(p.stock)?String(p.stock)+' left':'Out of stock'}</summary>{product(p)}</details>)}

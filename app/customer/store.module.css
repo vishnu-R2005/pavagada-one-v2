@@ -74,3 +74,7 @@
  .store .bar{padding:14px;font-size:14px}
  .store h1{font-size:28px}
 }
+.bill{border-block:1px dashed #dbe6dd;margin-top:14px;padding:10px 0}
+.bill li{display:flex;justify-content:space-between;gap:10px;font-size:14px}
+.cancel summary{color:#932d1a;font-weight:650;font-size:14px;padding:12px 0;cursor:pointer}
+.cancel button{background:#932d1a;margin-top:10px}
