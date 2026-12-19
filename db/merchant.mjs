@@ -63,6 +63,12 @@ export async function manage(db,token,input){
      AND NOT EXISTS(SELECT 1 FROM order_items WHERE product_id=?)
      AND NOT EXISTS(SELECT 1 FROM cart_items WHERE product_id=?) RETURNING id`,id,shop,id,id);
     requireThat(removed.length,'This item may be in a cart or order. Set stock to zero instead.');
+   }else if(action==='receipt'){
+    const changed=await run(`UPDATE cash_settlements SET merchant_confirmed_at=CURRENT_TIMESTAMP
+     WHERE order_id=? AND handed_over_at IS NOT NULL AND merchant_confirmed_at IS NULL
+     AND order_id IN (SELECT id FROM orders WHERE shop_id=? AND status='delivered') RETURNING order_id`,id,shop);
+    requireThat(changed.length,'No pending receipt for this shop.');
+    await run("INSERT INTO order_events(order_id,actor_id,event) VALUES(?,?,'cash_received')",id,uid);
    }else if(action==='reject'){
     requireThat(await cancelPlaced(tx,id,uid,shop),'Order already updated or unavailable.');
    }else{

@@ -1,0 +1,59 @@
+// Run after npm run build. Uses only synthetic accounts and a temporary local database.
+import {spawn,execFileSync} from 'node:child_process';
+import {mkdtempSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {once} from 'node:events';
+import {setTimeout as delay} from 'node:timers/promises';
+import assert from 'node:assert/strict';
+import {connect,migrate} from '../db/client.mjs';
+import {authenticate} from '../db/auth.mjs';
+import {createServer} from 'node:net';
+const roles=['customer','merchant','rider','admin'];
+const temp=process.argv[2]==='--seed'?process.argv[3]:mkdtempSync(join(tmpdir(),'one-smoke-'));
+const url='file:'+join(temp,'test.db');
+if(process.argv[2]==='--seed'){
+const tokens=[];
+const db=connect(url);
+try{
+ await migrate(db);
+ for(const role of roles){
+  const phone='900000000'+tokens.length;
+  tokens.push(await authenticate(db,'register',phone,'temporary smoke test'));
+  await db.execute({sql:'UPDATE profiles SET role=? WHERE phone=?',args:[role,phone]});
+ }
+}finally{db.close()}
+console.log(JSON.stringify(tokens));
+process.exit(0);
+}
+const tokens=JSON.parse(execFileSync(process.execPath,[process.argv[1],'--seed',temp],{encoding:'utf8'}));
+const listener=createServer().listen(0,'127.0.0.1');
+await once(listener,'listening');
+const port=String(listener.address().port);
+await new Promise(resolve=>listener.close(resolve));
+const child=spawn(process.execPath,['node_modules/next/dist/bin/next','start','-H','127.0.0.1','-p',port],{
+ env:{...process.env,TURSO_DATABASE_URL:url,TURSO_AUTH_TOKEN:'',NODE_ENV:'production'},stdio:'inherit'});
+const get=(path,token)=>fetch('http://127.0.0.1:'+port+'/'+path,{redirect:'manual',signal:AbortSignal.timeout(8000),headers:token?{cookie:'po_session='+token}:{}});
+try{
+ for(let i=0;i<50;i++){
+  if(child.exitCode!==null)throw Error('Server stopped');
+  try{if((await get('')).ok)break}catch{}
+  await delay(200);
+ }
+ for(const [i,role] of roles.entries()){
+  const response=await get(role,tokens[i]);
+  assert.equal(response.status,200,role);
+  const html=await response.text();
+  assert.doesNotMatch(html,/Ordering is closed during testing|NEXT_HTTP_ERROR_FALLBACK|data-dgst=/);
+  if(i===2)assert.match(html,/My active deliveries/);
+  if(i===3)assert.match(html,/Orders and cash/);
+  for(const token of [null,...tokens.filter(t=>t!==tokens[i])]){
+   const denied=await get(role,token);
+   assert.ok([303,307,308,403,404].includes(denied.status),role+' unauthorized '+denied.status);
+  }
+  console.log(role,'passed, including signed-out and three wrong roles');
+ }
+}finally{
+ if(child.exitCode===null){const end=once(child,'exit');child.kill();await end}
+ rmSync(temp,{recursive:true,force:true,maxRetries:4,retryDelay:200});
+}

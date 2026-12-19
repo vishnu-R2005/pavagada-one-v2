@@ -84,7 +84,7 @@ export default async function Merchant({searchParams}:{searchParams:Promise<Reco
  <p>All time · Item sales exclude delivery fees. Cash shows the shop share.</p>
  {!delivered.length&&<article>No delivered orders yet.</article>}
  {delivered.map(o=><article key={String(o.id)}><small>#{String(o.id)} · {o.verified_at?'Verified':o.merchant_confirmed_at?'Merchant confirmed':o.handed_over_at?'Handed over':o.shop_paise!=null?'Awaiting handover':'No settlement recorded'}</small>
- <h3>Sales {money(o.amount)}</h3>{o.shop_paise!=null&&<p>Shop share {money(o.shop_paise)} · Collected {money(o.collected_paise)}</p>}<p>Ordered {date(o)}</p></article>)}
+ <h3>Sales {money(o.amount)}</h3>{o.shop_paise!=null&&<p>Shop share {money(o.shop_paise)} · Collected {money(o.collected_paise)}</p>}<p>Ordered {date(o)}</p>{!!o.handed_over_at&&!o.merchant_confirmed_at&&<form action={submit}>{fields(o.id)}<button name="action" value="receipt">Confirm receipt of {money(o.shop_paise)}</button></form>}</article>)}
  </>}
  </>}
  <details open={!shop}><summary>Register shop</summary><form action={submit}>{fields()}
