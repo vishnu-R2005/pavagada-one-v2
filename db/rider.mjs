@@ -20,7 +20,9 @@ export async function riderDashboard(db,token){
  (SELECT SUM(quantity*unit_paise) FROM order_items WHERE order_id=o.id)+o.fee_paise due,
  d.picked_up_at FROM deliveries d JOIN orders o ON o.id=d.order_id JOIN shops s ON s.id=o.shop_id
  WHERE d.rider_id=? AND o.status IN ('ready','picked_up') ORDER BY o.id DESC`,rider.id),
- rows(db,`SELECT o.id,o.status,o.fee_paise,o.created_at,d.delivered_at,c.shop_paise,c.handed_over_at,s.name shop FROM deliveries d LEFT JOIN cash_settlements c ON c.order_id=d.order_id
+ rows(db,`SELECT o.id,o.status,o.fee_paise,o.created_at,d.delivered_at,c.shop_paise,c.handed_over_at,c.verified_at,a.fee_sent,a.fee_received,a.earnings,a.paid,a.acknowledged,
+ EXISTS(SELECT 1 FROM support_flags WHERE order_id=d.order_id) flagged,s.name shop FROM deliveries d
+ LEFT JOIN rider_accounts a ON a.order_id=d.order_id LEFT JOIN cash_settlements c ON c.order_id=d.order_id
  JOIN orders o ON o.id=d.order_id JOIN shops s ON s.id=o.shop_id WHERE d.rider_id=? AND o.status='delivered' ORDER BY o.id DESC`,rider.id),
  rows(db,"SELECT value FROM settings WHERE key=?", 'rider-online:'+rider.id)
  ]);

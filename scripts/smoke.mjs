@@ -22,6 +22,14 @@ try{
   tokens.push(await authenticate(db,'register',phone,'temporary smoke test'));
   await db.execute({sql:'UPDATE profiles SET role=? WHERE phone=?',args:[role,phone]});
  }
+ await db.batch([
+  "INSERT INTO shops(id,owner_id,name,approved) VALUES(1,2,'Demo shop',1)",
+  "INSERT INTO products VALUES(1,1,NULL,'Tea',1250,2)",
+  "INSERT INTO orders(id,customer_id,shop_id,address_snapshot,fee_paise,status) VALUES(1,1,1,'Sample',1000,'delivered')",
+  "INSERT INTO order_items VALUES(1,1,1,1,1250)",
+  "INSERT INTO deliveries VALUES(1,3,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)",
+  "INSERT INTO cash_settlements VALUES(1,2250,1250,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)"
+ ],'write');
 }finally{db.close()}
 console.log(JSON.stringify(tokens));
 process.exit(0);
@@ -45,15 +53,17 @@ try{
   assert.equal(response.status,200,role);
   const html=await response.text();
   assert.doesNotMatch(html,/Ordering is closed during testing|NEXT_HTTP_ERROR_FALLBACK|data-dgst=/);
-  if(i===2)assert.match(html,/My active deliveries/);
+  if(i===2){assert.match(html,/My active deliveries/);assert.match(html,/I gave the admin/)}
+  if(i===0)assert.match(await (await get('customer?view=orders',tokens[i])).text(),/Paid in cash/);
   if(i===3){
    assert.match(html,/Orders and cash/);
-   for(const view of ['Orders','Cash','Shops','Users','Activity']){
+   for(const view of ['Orders','Cash','Payouts','Shops','Users','Activity']){
     const res=await get('admin?view='+view,tokens[i]);
     assert.equal(res.status,200);
     const body=await res.text();
     assert.match(body,/Reset filters/);
     assert.doesNotMatch(body,/data-dgst=/);
+    if(view==='Payouts')assert.match(body,/Record offline exchanges/);
     if(view==='Users')assert.match(body,/Approve partner access/);
    }
   }

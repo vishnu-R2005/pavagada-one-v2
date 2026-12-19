@@ -30,7 +30,7 @@ export function Orders({orders,placed}:{orders:Row[],placed:string}){
    <p>{String(o.address_snapshot)}</p>
    <ul className={styles.bill}>{lines.map((line,i)=><li key={i}><span>{line.quantity} × {line.name}</span><span>{money(line.price*line.quantity)}</span></li>)}
    <li><span>Delivery</span><span>{money(Number(o.fee_paise))}</span></li></ul>
-   <strong>{o.status==='cancelled'?'No payment due':money(Number(o.total))+' · Cash on delivery'}</strong>
+   <strong>{o.status==='cancelled'?'No payment due':o.status==='delivered'?(Number(o.collected_paise)===Number(o.total)&&o.collected_paise!=null?'Paid in cash '+money(Number(o.total)):'Cash receipt under review'):money(Number(o.total))+' · Cash on delivery'}</strong>
    <OrderTimeline order={o}/>
    {o.status==='placed'&&<details className={styles.cancel}>
     <summary>Cancel order</summary>

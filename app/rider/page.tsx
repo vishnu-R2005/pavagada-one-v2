@@ -1,4 +1,5 @@
 import type {Row} from '@libsql/client';
+import {recordPayment,PaymentError} from '../../db/payments.mjs';
 import {cookies} from 'next/headers';
 import {redirect} from 'next/navigation';
 import {revalidatePath} from 'next/cache';
@@ -11,8 +12,10 @@ async function update(form:FormData){
  'use server';
  const action=String(form.get('action')),order=String(form.get('order')??'');
  const db=database();let message='';
- try{await riderAction(db,(await cookies()).get(cookieName)?.value,action,order,String(form.get('cash')??''))}
- catch(e){message=e instanceof RiderError?e.message:'Unable to update delivery.'}
+ try{if(action==='fee_sent'||action==='acknowledged'){
+  await recordPayment(db,(await cookies()).get(cookieName)?.value,action,order);
+ }else await riderAction(db,(await cookies()).get(cookieName)?.value,action,order,String(form.get('cash')??''))}
+ catch(e){message=e instanceof RiderError||e instanceof PaymentError?e.message:'Unable to update delivery.'}
  finally{db.close()}
  revalidatePath('/rider');revalidatePath('/customer');revalidatePath('/merchant');
  redirect('/rider'+(message?'?error='+encodeURIComponent(message):'?saved=1'));
@@ -22,6 +25,7 @@ export default async function Rider({searchParams}:{searchParams:Promise<{error?
  const db=database();const token=(await cookies()).get(cookieName)?.value;
  const data=await riderDashboard(db,token).finally(()=>db.close());
  const q=await searchParams;
+ const sums=(test:(r:Row)=>boolean,key:string)=>(data.history as Row[]).filter(test).reduce((sum,r)=>sum+Number(r[key]??0),0);
  const form=(action:string,id?:unknown,label?:string)=><form action={update}>
  <input type="hidden" name="order" value={String(id??'')}/>{action==='deliver'&&<label>Cash collected (INR)<input required type="number" min="0" step="0.01" name="cash"/></label>}<button name="action" value={action}>{label??action}</button></form>;
  return <main className={css.shell}>
@@ -43,9 +47,20 @@ export default async function Rider({searchParams}:{searchParams:Promise<{error?
  {data.online?form('claim',o.id,'Accept delivery'):<p>Go online to accept this order.</p>}</article>)}</section>
  <section><h2>Delivery history</h2><div className={css.stats}><article><small>Completed</small><strong>{data.history.length}</strong></article>
  <article><small>Delivery fees (indicative)</small><strong>{money((data.history as Row[]).reduce((n:number,o:Row)=>n+Number(o.fee_paise),0))}</strong></article></div>
- <p>Fees shown are not confirmed rider payouts. Cash settlements are handled separately.</p>
+ <h2>My earnings</h2>
+ <div className={css.stats}>
+ <article>Approved and unpaid<strong>{money(sums(r=>!r.paid,'earnings'))}</strong></article>
+ <article>Confirm receipt<strong>{money(sums(r=>!!r.paid&&!r.acknowledged,'earnings'))}</strong></article>
+ <article>Received<strong>{money(sums(r=>!!r.acknowledged,'earnings'))}</strong></article>
+ <article>Fees to return<strong>{money(sums(r=>!r.fee_sent,'fee_paise'))}</strong></article>
+ </div><p>Return delivery fees to the admin separately. Confirm payments only after receiving them.</p>
  {(data.history as Row[]).map(o=><article key={String(o.id)}>Order #{String(o.id)} · Delivered · {money(o.fee_paise)}
  {o.shop_paise!=null&&<p>{String(o.shop)} | Shop share {money(o.shop_paise)}</p>}
- {o.shop_paise!=null&&(o.handed_over_at?<small>Handover recorded</small>:form('handover',o.id,'Confirm cash given to shop'))}</article>)}</section>
+ {o.shop_paise!=null&&(o.handed_over_at?<small>Handover recorded</small>:form('handover',o.id,'Confirm cash given to shop'))}{o.flagged?<p>Under review</p>:!o.verified_at?<p>Waiting for shop cash verification</p>:
+ !o.fee_sent&&Number(o.fee_paise)>0?form('fee_sent',o.id,'I gave the admin '+money(o.fee_paise)):
+ !o.fee_received&&Number(o.fee_paise)>0?<p>Waiting for admin fee receipt</p>:
+ o.earnings==null?<p>Earnings awaiting approval</p>:<><p>Earnings {money(o.earnings)}</p>
+ {o.acknowledged?<strong>Received</strong>:o.paid?form('acknowledged',o.id,'I received '+money(o.earnings)):<p>Approved, awaiting payment</p>}</>}
+ </article>)}</section>
  </main>;
 }

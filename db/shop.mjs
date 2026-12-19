@@ -96,7 +96,7 @@ export async function change(db,token,input){
 }
 export async function history(db,token){
  const user=await customer(db,token);
- return rows(db,`SELECT o.id,o.status,${timelineSQL},o.address_snapshot,o.fee_paise,o.created_at,s.name,
+ return rows(db,`SELECT o.id,o.status,${timelineSQL},(SELECT collected_paise FROM cash_settlements WHERE order_id=o.id) collected_paise,o.address_snapshot,o.fee_paise,o.created_at,s.name,
  json_group_array(json_object('name',p.name,'quantity',i.quantity,'price',i.unit_paise)) lines,
  sum(i.quantity*i.unit_paise)+o.fee_paise total,sum(i.quantity) count
  FROM orders o JOIN order_items i ON o.id=i.order_id JOIN products p ON p.id=i.product_id JOIN shops s ON s.id=o.shop_id

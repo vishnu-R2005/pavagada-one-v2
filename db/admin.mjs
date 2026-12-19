@@ -9,6 +9,7 @@ async function admin(db,token){
 const views={
  Users:["customer","merchant","rider","admin"],
  Shops:["pending","open","closed"],
+ Payouts:["blocked","fee_due","fee_sent","set_earnings","payable","awaiting_rider","complete"],
  Activity:["merchant","rider","shop","verify","flag","resolve"],
  Orders:["active","flagged","placed","accepted","ready","picked_up","delivered","cancelled"],
  Cash:["handover","receipt","review","verified","missing","mismatch"]
@@ -26,11 +27,19 @@ const orderList=`SELECT o.id,s.name,o.status,o.customer_id,d.rider_id,EXISTS(SEL
 const cashList=`SELECT *,CASE WHEN collected_paise IS NULL THEN 'missing'
  WHEN items IS NULL OR shop_paise<>items OR collected_paise<>items+fee_paise THEN 'mismatch'
  WHEN verified_at IS NOT NULL THEN 'verified' WHEN merchant_confirmed_at IS NOT NULL THEN 'review'
- WHEN handed_over_at IS NOT NULL THEN 'receipt' ELSE 'handover' END state
+ WHEN handed_over_at IS NOT NULL THEN 'receipt' ELSE 'handover' END cash_state
  FROM (${orderList}) WHERE status='delivered'`;
+const payoutList=`SELECT x.*,a.fee_sent,a.fee_received,a.earnings,a.paid,a.acknowledged,
+ CASE WHEN x.flagged OR x.cash_state!='verified' THEN 'blocked'
+ WHEN x.fee_paise>0 AND a.fee_sent IS NULL THEN 'fee_due'
+ WHEN x.fee_paise>0 AND a.fee_received IS NULL THEN 'fee_sent'
+ WHEN a.earnings IS NULL THEN 'set_earnings' WHEN a.paid IS NULL THEN 'payable'
+ WHEN a.acknowledged IS NULL THEN 'awaiting_rider' ELSE 'complete' END state
+ FROM (${cashList}) x LEFT JOIN rider_accounts a ON a.order_id=x.id`;
 const queries={
+ Payouts:payoutList,
  Activity:"SELECT id,actor_id,target_id,action state,created_at,action||' '||target_id||' by '||actor_id searchable FROM admin_activity",
- Users:accountList,Shops:shopList,Orders:`SELECT *,status state FROM (${orderList})`,Cash:cashList};
+ Users:accountList,Shops:shopList,Orders:`SELECT *,status state FROM (${orderList})`,Cash:`SELECT *,cash_state state FROM (${cashList})`};
 
 export async function overview(db,token,params={}){
  await admin(db,token);
@@ -44,6 +53,9 @@ export async function overview(db,token,params={}){
  const args=[...(['active','flagged'].includes(filter)?[]:[filter,filter]),search,search.replace(/^#/,''),search];
  const [stats]=await rows(db,`SELECT
  (SELECT COUNT(*) FROM profiles) users,
+ (SELECT COALESCE(SUM(earnings),0) FROM rider_accounts WHERE paid IS NULL) payable,
+ (SELECT COALESCE(SUM(earnings),0) FROM rider_accounts WHERE paid IS NOT NULL) paid,
+ (SELECT COALESCE(SUM(amount_paise),0) FROM payment_events WHERE kind='fee_received') fees,
  (SELECT COUNT(*) FROM support_flags) flags,
  (SELECT COUNT(*) FROM orders WHERE status='delivered') delivered,
  (SELECT COUNT(*) FROM orders WHERE status='cancelled') cancelled,
@@ -57,9 +69,14 @@ export async function overview(db,token,params={}){
  const page=Math.min(pages,Math.max(1,parseInt(params.page,10)||1));
  const records=await rows(db,'SELECT *'+where+' ORDER BY id DESC LIMIT 20 OFFSET ?',...args,(page-1)*20);
  let events=[];
- if(records.length&&(view==='Orders'||view==='Cash')){
+ if(records.length&&(view==='Orders'||view==='Cash'||view==='Payouts')){
   events=await rows(db,`SELECT order_id,actor_id,event,created_at FROM order_events
    WHERE order_id IN (${records.map(()=>'?').join(',')}) ORDER BY id`,...records.map(row=>row.id));
+ }
+ if(view==='Payouts'&&records.length){
+  const payments=await rows(db,`SELECT order_id,actor_id,kind event,amount_paise,created_at FROM payment_events
+   WHERE order_id IN (${records.map(()=>'?').join(',')}) ORDER BY rowid`,...records.map(r=>r.id));
+  events.push(...payments);
  }
  return {stats,view,options,filter,search,page,pages,total:count.total,records,events};
 }
@@ -80,7 +97,7 @@ export async function approve(db,token,action,id){
    changed=await rows(tx,"UPDATE shops SET approved=1 WHERE id=? AND approved=0 AND owner_id IN (SELECT id FROM profiles WHERE role='merchant') RETURNING id",id);
   }else if(action==='verify'){
    changed=await rows(tx,`UPDATE cash_settlements SET verified_at=CURRENT_TIMESTAMP
-    WHERE order_id=? AND verified_at IS NULL AND handed_over_at IS NOT NULL AND merchant_confirmed_at IS NOT NULL
+    WHERE order_id=? AND NOT EXISTS(SELECT 1 FROM support_flags WHERE order_id=cash_settlements.order_id) AND verified_at IS NULL AND handed_over_at IS NOT NULL AND merchant_confirmed_at IS NOT NULL
     AND EXISTS(SELECT 1 FROM orders o JOIN deliveries d ON d.order_id=o.id
       WHERE o.id=cash_settlements.order_id AND o.status='delivered' AND d.delivered_at IS NOT NULL
       AND collected_paise=shop_paise+o.fee_paise

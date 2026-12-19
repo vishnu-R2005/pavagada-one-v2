@@ -1,3 +1,4 @@
+import {recordPayment} from '../../db/payments.mjs';
 import {cookies} from 'next/headers';
 import {redirect} from 'next/navigation';
 import {revalidatePath} from 'next/cache';
@@ -13,7 +14,10 @@ async function update(form:FormData){
  const db=database();
  let ok=false;
  try{
-  await approve(db,(await cookies()).get(cookieName)?.value,String(form.get('action')),String(form.get('id')));
+  const kind=String(form.get('action'));
+  if(['earnings','paid','fee_received'].includes(kind)){
+   await recordPayment(db,(await cookies()).get(cookieName)?.value,kind,String(form.get('id')),String(form.get('amount')??''));
+  }else await approve(db,(await cookies()).get(cookieName)?.value,String(form.get('action')),String(form.get('id')));
   ok=true;
  }catch{ok=false}finally{db.close()}
  revalidatePath('/admin');
@@ -33,6 +37,7 @@ export default async function Admin({searchParams}:{searchParams:Promise<Params>
  const button=(id:unknown,action:string,title:string)=><form action={update}>
  <input type="hidden" name="id" value={String(id)}/>
  {Object.entries({view,filter,q:search,page}).map(([k,v])=><input key={k} type="hidden" name={k} value={String(v)}/>)}
+ {action==='earnings'&&<label>Agreed rider earnings (INR)<input name="amount" type="number" step="0.01" min="0.01" required/></label>}
  <button name="action" value={action}>{title}</button></form>;
  const placeholder=view==='Activity'?'Action or ID':view==='Users'?'Phone or user ID':view==='Shops'?'Shop, phone or ID':'Shop or order ID';
  return <div className={css.shell}>
@@ -47,11 +52,13 @@ export default async function Admin({searchParams}:{searchParams:Promise<Params>
  <details><summary>All-time report</summary>
  <p>{String(stats.delivered)} delivered / {String(stats.cancelled)} cancelled</p>
  <p>Cash collected {money(stats.collected)} / Verified shop share {money(stats.verified)}</p>
+ <p>Delivery fees received {money(stats.fees)} / Rider pay due {money(stats.payable)} / Recorded paid {money(stats.paid)}</p>
  </details>
  <a href={url('Orders','flagged')}>Support flags ({String(stats.flags)})</a>
- <nav>{['Orders','Cash','Shops','Users','Activity'].map(v=><a key={v} href={url(v)} aria-current={view===v?'page':undefined}>{v}</a>)}</nav>
+ <nav>{['Orders','Cash','Payouts','Shops','Users','Activity'].map(v=><a key={v} href={url(v)} aria-current={view===v?'page':undefined}>{v}</a>)}</nav>
  {q.error&&<p role="alert">Unable to approve. Check the role, active orders or settlement status.</p>}
  {q.saved&&<p role="status">Saved successfully.</p>}
+ {view==='Payouts'&&<p>Record offline exchanges only. Verify shop cash first. The rider returns the full delivery fee separately from their earnings.</p>}
  <form className={css.filters} method="get" action="/admin">
  <input type="hidden" name="view" value={view}/>
  <input type="search" name="q" aria-label={placeholder} placeholder={placeholder} defaultValue={search} maxLength={80}/>
@@ -71,11 +78,19 @@ export default async function Admin({searchParams}:{searchParams:Promise<Params>
  :<><p>{date(r.created_at)} IST / Customer #{String(r.customer_id)}{r.rider_id!=null?' / Rider #'+r.rider_id:''}</p>
  <p>Items {money(r.items)} + delivery {money(r.fee_paise)} = <b>{money(Number(r.items)+Number(r.fee_paise))}</b></p>
  {r.collected_paise!=null&&<p>Collected {money(r.collected_paise)} / Shop {money(r.shop_paise)}</p>}
- {view==='Cash'&&r.state==='review'&&button(r.id,'verify','Verify cash settlement')}
+ {view==='Payouts'&&<>
+ {r.earnings!=null&&<p>Rider earnings <b>{money(r.earnings)}</b></p>}
+ {r.state==='blocked'&&<p>Resolve support flags and verify shop cash before recording payments.</p>}
+ {r.state==='fee_sent'&&button(r.id,'fee_received','Confirm fee received '+money(r.fee_paise))}
+ {r.state==='set_earnings'&&button(r.id,'earnings','Approve earnings')}
+ {r.state==='payable'&&<details><summary>Record rider payment</summary>{button(r.id,'paid','I paid the rider '+money(r.earnings))}</details>}
+ {r.state==='awaiting_rider'&&<p>Payment recorded. Waiting for rider confirmation.</p>}
+ </>}
+ {view==='Cash'&&!r.flagged&&r.state==='review'&&button(r.id,'verify','Verify cash settlement')}
  {view==='Cash'&&['missing','mismatch'].includes(String(r.state))&&<p role="alert">Check the cash record against the order before settlement.</p>}
  {r.flagged?button(r.id,'resolve','Resolve support flag'):button(r.id,'flag','Flag for support')}
  <details><summary>Order history</summary>
- {(data.events as Row[]).filter(e=>e.order_id===r.id).map((e,i)=><p key={i}>{date(e.created_at)} / {label(e.event)} / Account #{String(e.actor_id)}</p>)}</details></>}
+ {(data.events as Row[]).filter(e=>e.order_id===r.id).map((e,i)=><p key={i}>{date(e.created_at)} / {label(e.event)} {e.amount_paise!=null&&money(e.amount_paise)} / Account #{String(e.actor_id)}</p>)}</details></>}
  </article>)}
  <footer>{page>1&&<a href={url(view,filter,search,page-1)}>Previous</a>} Page {page} of {pages} {page<pages&&<a href={url(view,filter,search,page+1)}>Next</a>}</footer>
  </div>;

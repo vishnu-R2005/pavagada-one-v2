@@ -7,7 +7,8 @@ test('foundation',async t=>{
  const run=s=>db.execute(s);
  await migrate(db);
  await migrate(db);
- assert.equal((await run("SELECT name FROM sqlite_master WHERE type='table'")).rows.length,18);
+ assert.equal((await run("SELECT name FROM sqlite_master WHERE type='table'")).rows.length,19);
+ assert.equal((await run("SELECT count(*) n FROM rider_accounts")).rows[0].n,0);
  assert.equal((await run("SELECT name FROM sqlite_master WHERE type='table' AND name IN ('admin_activity','support_flags')")).rows.length,2);
  await run("INSERT INTO profiles(phone) VALUES('test')");
  await run("INSERT INTO shops(owner_id,name) VALUES(1,'A'),(1,'B')");
