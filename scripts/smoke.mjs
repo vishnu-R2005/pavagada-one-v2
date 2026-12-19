@@ -46,7 +46,17 @@ try{
   const html=await response.text();
   assert.doesNotMatch(html,/Ordering is closed during testing|NEXT_HTTP_ERROR_FALLBACK|data-dgst=/);
   if(i===2)assert.match(html,/My active deliveries/);
-  if(i===3)assert.match(html,/Orders and cash/);
+  if(i===3){
+   assert.match(html,/Orders and cash/);
+   for(const view of ['Orders','Cash','Shops','Users','Activity']){
+    const res=await get('admin?view='+view,tokens[i]);
+    assert.equal(res.status,200);
+    const body=await res.text();
+    assert.match(body,/Reset filters/);
+    assert.doesNotMatch(body,/data-dgst=/);
+    if(view==='Users')assert.match(body,/Approve partner access/);
+   }
+  }
   for(const token of [null,...tokens.filter(t=>t!==tokens[i])]){
    const denied=await get(role,token);
    assert.ok([303,307,308,403,404].includes(denied.status),role+' unauthorized '+denied.status);

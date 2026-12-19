@@ -6,23 +6,73 @@ async function admin(db,token){
  if(!user)throw Error('Admin required');
  return user.id;
 }
-export async function overview(db,token){
- await admin(db,token);
- return {
- users:await rows(db,"SELECT id,phone FROM profiles WHERE role='customer' ORDER BY id DESC"),
- shops:await rows(db,"SELECT s.id,s.name,p.phone FROM shops s JOIN profiles p ON p.id=s.owner_id WHERE s.approved=0 AND p.role='merchant'"),
- orders:await rows(db,`SELECT o.id,s.name,o.status,d.rider_id,c.*,o.fee_paise,
+const views={
+ Users:["customer","merchant","rider","admin"],
+ Shops:["pending","open","closed"],
+ Activity:["merchant","rider","shop","verify","flag","resolve"],
+ Orders:["active","flagged","placed","accepted","ready","picked_up","delivered","cancelled"],
+ Cash:["handover","receipt","review","verified","missing","mismatch"]
+};
+const accountList="SELECT id,phone,role state,phone searchable FROM profiles";
+const shopList=`SELECT s.id,s.name,p.phone,s.owner_id,
+ CASE WHEN s.approved=0 THEN 'pending' WHEN EXISTS(SELECT 1 FROM settings WHERE key='closed:'||s.id)
+ THEN 'closed' ELSE 'open' END state,s.name||' '||p.phone searchable
+ FROM shops s JOIN profiles p ON p.id=s.owner_id`;
+const orderList=`SELECT o.id,s.name,o.status,o.customer_id,d.rider_id,EXISTS(SELECT 1 FROM support_flags WHERE order_id=o.id) flagged,c.*,o.fee_paise,o.created_at,
+ s.name||' customer '||o.customer_id||' rider '||coalesce(d.rider_id,'') searchable,
  (SELECT SUM(quantity*unit_paise) FROM order_items WHERE order_id=o.id) items
  FROM orders o JOIN shops s ON s.id=o.shop_id LEFT JOIN deliveries d ON d.order_id=o.id
- LEFT JOIN cash_settlements c ON c.order_id=o.id ORDER BY o.id DESC`)
- };
+ LEFT JOIN cash_settlements c ON c.order_id=o.id`;
+const cashList=`SELECT *,CASE WHEN collected_paise IS NULL THEN 'missing'
+ WHEN items IS NULL OR shop_paise<>items OR collected_paise<>items+fee_paise THEN 'mismatch'
+ WHEN verified_at IS NOT NULL THEN 'verified' WHEN merchant_confirmed_at IS NOT NULL THEN 'review'
+ WHEN handed_over_at IS NOT NULL THEN 'receipt' ELSE 'handover' END state
+ FROM (${orderList}) WHERE status='delivered'`;
+const queries={
+ Activity:"SELECT id,actor_id,target_id,action state,created_at,action||' '||target_id||' by '||actor_id searchable FROM admin_activity",
+ Users:accountList,Shops:shopList,Orders:`SELECT *,status state FROM (${orderList})`,Cash:cashList};
+
+export async function overview(db,token,params={}){
+ await admin(db,token);
+ const view=typeof params.view==='string'&&Object.hasOwn(views,params.view)?params.view:'Orders';
+ const options=views[view];
+ const filter=options.includes(params.filter)?params.filter:'';
+ const search=String(params.q??'').trim().slice(0,80);
+ const condition=filter==='active'?"state NOT IN ('delivered','cancelled')":filter==='flagged'?'flagged=1':"(?='' OR state=?)";
+ const where=` FROM (${queries[view]}) WHERE ${condition}
+ AND (?='' OR CAST(id AS TEXT)=? OR instr(lower(searchable),lower(?))>0)`;
+ const args=[...(['active','flagged'].includes(filter)?[]:[filter,filter]),search,search.replace(/^#/,''),search];
+ const [stats]=await rows(db,`SELECT
+ (SELECT COUNT(*) FROM profiles) users,
+ (SELECT COUNT(*) FROM support_flags) flags,
+ (SELECT COUNT(*) FROM orders WHERE status='delivered') delivered,
+ (SELECT COUNT(*) FROM orders WHERE status='cancelled') cancelled,
+ (SELECT COALESCE(SUM(collected_paise),0) FROM cash_settlements) collected,
+ (SELECT COALESCE(SUM(shop_paise),0) FROM cash_settlements WHERE verified_at IS NOT NULL) verified,
+ (SELECT COUNT(*) FROM shops WHERE approved=0) pending,
+ (SELECT COUNT(*) FROM orders WHERE status NOT IN ('delivered','cancelled')) active,
+ (SELECT COALESCE(SUM(shop_paise),0) FROM cash_settlements WHERE verified_at IS NULL) unsettled`);
+ const [count]=await rows(db,'SELECT COUNT(*) total'+where,...args);
+ const pages=Math.max(1,Math.ceil(Number(count.total)/20));
+ const page=Math.min(pages,Math.max(1,parseInt(params.page,10)||1));
+ const records=await rows(db,'SELECT *'+where+' ORDER BY id DESC LIMIT 20 OFFSET ?',...args,(page-1)*20);
+ let events=[];
+ if(records.length&&(view==='Orders'||view==='Cash')){
+  events=await rows(db,`SELECT order_id,actor_id,event,created_at FROM order_events
+   WHERE order_id IN (${records.map(()=>'?').join(',')}) ORDER BY id`,...records.map(row=>row.id));
+ }
+ return {stats,view,options,filter,search,page,pages,total:count.total,records,events};
 }
 export async function approve(db,token,action,id){
  const tx=await db.transaction('write');
  try{
   const actor=await admin(tx,token);
   let changed;
-  if(action==='merchant'||action==='rider'){
+  if(action==='flag'){
+   changed=await rows(tx,'INSERT OR IGNORE INTO support_flags(order_id,actor_id) SELECT id,? FROM orders WHERE id=? RETURNING order_id',actor,id);
+  }else if(action==='resolve'){
+   changed=await rows(tx,'DELETE FROM support_flags WHERE order_id=? RETURNING order_id',id);
+  }else if(action==='merchant'||action==='rider'){
    changed=await rows(tx,`UPDATE profiles SET role=? WHERE id=? AND role='customer'
     AND NOT EXISTS(SELECT 1 FROM orders WHERE customer_id=? AND status NOT IN ('cancelled','delivered')) RETURNING id`,action,id,id);
    if(changed.length)await rows(tx,'DELETE FROM sessions WHERE profile_id=?',id);
@@ -38,6 +88,7 @@ export async function approve(db,token,action,id){
    if(changed.length)await rows(tx,"INSERT INTO order_events(order_id,actor_id,event) VALUES(?,?,'cash_verified')",id,actor);
   }
   if(!changed?.length)throw Error('Unavailable');
+  await rows(tx,'INSERT INTO admin_activity(actor_id,action,target_id) VALUES(?,?,?)',actor,action,id);
   await tx.commit();
  }catch(e){if(!tx.closed)await tx.rollback();throw e}
 }

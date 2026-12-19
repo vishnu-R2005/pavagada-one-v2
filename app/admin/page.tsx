@@ -4,7 +4,7 @@ import {revalidatePath} from 'next/cache';
 import {database,currentRole,cookieName} from '../session';
 import {signOut} from '../actions';
 import {overview,approve} from '../../db/admin.mjs';
-import css from '../rider/rider.module.css';
+import css from './admin.module.css';
 import type {Row} from '@libsql/client';
 
 const money=(v:unknown)=>new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR'}).format(Number(v)/100);
@@ -17,29 +17,66 @@ async function update(form:FormData){
   ok=true;
  }catch{ok=false}finally{db.close()}
  revalidatePath('/admin');
- redirect(ok?'/admin?saved=1':'/admin?error=1');
+ const back=url(String(form.get('view')),String(form.get('filter')),String(form.get('q')),Number(form.get('page')));
+ redirect(back+(ok?'&saved=1':'&error=1'));
 }
-export default async function Admin({searchParams}:{searchParams:Promise<{saved?:string,error?:string}>}){
+type Params=Record<string,string|undefined>;
+const url=(view:string,filter='',q='',page=1)=>'/admin?'+new URLSearchParams({view,filter,q,page:String(page)});
+const label=(s:unknown)=>String(s).replaceAll('_',' ');
+const date=(s:unknown)=>new Date(String(s).replace(' ','T')+'Z').toLocaleString('en-IN',{timeZone:'Asia/Kolkata',dateStyle:'medium',timeStyle:'short'});
+export default async function Admin({searchParams}:{searchParams:Promise<Params>}){
  if(await currentRole()!=='admin')redirect('/');
- const db=database();
- const data=await overview(db,(await cookies()).get(cookieName)?.value).finally(()=>db.close());
  const q=await searchParams;
- const button=(id:unknown,action:string,label:string)=><form action={update}>
- <input type="hidden" name="id" value={String(id)}/><button name="action" value={action}>{label}</button></form>;
- return <main className={css.shell}>
- <header><b>Pavagada One / Admin</b><form action={signOut}><button>Sign out</button></form></header>
- {q.error&&<p role="alert">Unable to approve. Check the order, open deliveries or current role.</p>}
+ const db=database();
+ const data=await overview(db,(await cookies()).get(cookieName)?.value,q).finally(()=>db.close());
+ const {stats,view,filter,search,page,pages}=data;
+ const button=(id:unknown,action:string,title:string)=><form action={update}>
+ <input type="hidden" name="id" value={String(id)}/>
+ {Object.entries({view,filter,q:search,page}).map(([k,v])=><input key={k} type="hidden" name={k} value={String(v)}/>)}
+ <button name="action" value={action}>{title}</button></form>;
+ const placeholder=view==='Activity'?'Action or ID':view==='Users'?'Phone or user ID':view==='Shops'?'Shop, phone or ID':'Shop or order ID';
+ return <div className={css.shell}>
+ <header><b>Pavagada One</b><form action={signOut}><button>Sign out</button></form></header>
+ <div className={css.hero}><small>ADMIN DASHBOARD</small><h1>Orders and cash</h1>
+ <div className={css.metrics}>
+ <a href={url('Orders','active')}>Active orders<strong>{String(stats.active)}</strong></a>
+ <a href={url('Shops','pending')}>Pending shops<strong>{String(stats.pending)}</strong></a>
+ <a href={url('Users')}>Accounts<strong>{String(stats.users)}</strong></a>
+ <a href={url('Cash')}>Unverified shop cash<strong>{money(stats.unsettled)}</strong></a>
+ </div></div>
+ <details><summary>All-time report</summary>
+ <p>{String(stats.delivered)} delivered / {String(stats.cancelled)} cancelled</p>
+ <p>Cash collected {money(stats.collected)} / Verified shop share {money(stats.verified)}</p>
+ </details>
+ <a href={url('Orders','flagged')}>Support flags ({String(stats.flags)})</a>
+ <nav>{['Orders','Cash','Shops','Users','Activity'].map(v=><a key={v} href={url(v)} aria-current={view===v?'page':undefined}>{v}</a>)}</nav>
+ {q.error&&<p role="alert">Unable to approve. Check the role, active orders or settlement status.</p>}
  {q.saved&&<p role="status">Saved successfully.</p>}
- <section><h2>Shop approvals</h2>{!data.shops.length&&<p>No shops waiting.</p>}
- {(data.shops as Row[]).map(s=><article key={String(s.id)}><h3>{String(s.name)}</h3><p>Owner {String(s.phone)}</p>{button(s.id,'shop','Approve shop')}</article>)}</section>
- <details><summary>Partner account approvals</summary><p>Verify identity offline first. Approval replaces customer access and signs the user out.</p>
- {(data.users as Row[]).map(u=><details key={String(u.id)}><summary>#{String(u.id)} / {String(u.phone)}</summary>
- {button(u.id,'rider','Approve as rider')}{button(u.id,'merchant','Approve as merchant')}</details>)}</details>
- <section><h2>Orders and cash</h2>{!data.orders.length&&<p>No orders yet.</p>}
- {(data.orders as Row[]).map(o=><article key={String(o.id)}><small>#{String(o.id)} / {String(o.status)}</small>
- <h3>{String(o.name)}</h3><p>Items {money(o.items)} + delivery {money(o.fee_paise)}</p>
- {o.rider_id!=null&&<p>Rider #{String(o.rider_id)}</p>}
- {o.collected_paise!=null&&<><p>Collected {money(o.collected_paise)} / Shop {money(o.shop_paise)}</p>
- {o.verified_at?'Verified':o.merchant_confirmed_at?button(o.id,'verify','Verify cash settlement'):o.handed_over_at?'Awaiting merchant receipt':'Awaiting rider handover'}</>}</article>)}</section>
- </main>;
+ <form className={css.filters} method="get" action="/admin">
+ <input type="hidden" name="view" value={view}/>
+ <input type="search" name="q" aria-label={placeholder} placeholder={placeholder} defaultValue={search} maxLength={80}/>
+ <select aria-label="Filter records" name="filter" defaultValue={filter}><option value="">All {view.toLowerCase()}</option>
+ {data.options.map((v:string)=><option value={v} key={v}>{label(v)}</option>)}</select>
+ <button>Search</button></form>
+ <div className={css.row}><b>{String(data.total)} results</b><a href={url(view)}>Reset filters</a></div>
+ {!data.records.length&&<article>No matching records.</article>}
+ {(data.records as Row[]).map(r=><article key={String(r.id)}>
+ <div className={css.row}><b>#{String(r.id)} / {String(r.name??r.phone??('Admin #'+String(r.actor_id)))}</b><em>{label(r.state)}</em></div>
+ {view==='Activity'?<p>{date(r.created_at)} IST / {['merchant','rider'].includes(String(r.state))?'Account':r.state==='shop'?'Shop':'Order'} #{String(r.target_id)}</p>
+ :view==='Users'?r.state==='customer'&&<details><summary>Approve partner access</summary>
+ <p>Verify identity first. This replaces customer access and ends current sessions.</p>
+ {button(r.id,'merchant','Approve as merchant')}{button(r.id,'rider','Approve as rider')}</details>
+ :view==='Shops'?<><p>Owner #{String(r.owner_id)} / {String(r.phone)}</p>
+ {r.state==='pending'&&button(r.id,'shop','Approve shop')}</>
+ :<><p>{date(r.created_at)} IST / Customer #{String(r.customer_id)}{r.rider_id!=null?' / Rider #'+r.rider_id:''}</p>
+ <p>Items {money(r.items)} + delivery {money(r.fee_paise)} = <b>{money(Number(r.items)+Number(r.fee_paise))}</b></p>
+ {r.collected_paise!=null&&<p>Collected {money(r.collected_paise)} / Shop {money(r.shop_paise)}</p>}
+ {view==='Cash'&&r.state==='review'&&button(r.id,'verify','Verify cash settlement')}
+ {view==='Cash'&&['missing','mismatch'].includes(String(r.state))&&<p role="alert">Check the cash record against the order before settlement.</p>}
+ {r.flagged?button(r.id,'resolve','Resolve support flag'):button(r.id,'flag','Flag for support')}
+ <details><summary>Order history</summary>
+ {(data.events as Row[]).filter(e=>e.order_id===r.id).map((e,i)=><p key={i}>{date(e.created_at)} / {label(e.event)} / Account #{String(e.actor_id)}</p>)}</details></>}
+ </article>)}
+ <footer>{page>1&&<a href={url(view,filter,search,page-1)}>Previous</a>} Page {page} of {pages} {page<pages&&<a href={url(view,filter,search,page+1)}>Next</a>}</footer>
+ </div>;
 }

@@ -1,0 +1,26 @@
+:global(main):has(.shell){display:block;max-width:none;padding:0}
+:global(main):has(.shell)>aside{display:none}
+:global(main):has(.shell)>section{padding:0;max-width:none;background:#f5f7f2;min-height:100svh}
+.shell{max-width:960px;margin:auto;padding:16px 18px 64px;overflow-wrap:anywhere}
+.shell header,.row,.shell footer,.shell nav{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.shell header{margin:0 0 16px;font-size:20px}
+.shell button,.shell input,.shell select{margin:0;padding:11px 16px;border-radius:12px;font-size:16px}
+.shell select{background:white;border:1px solid #9baea6;min-width:0}
+.shell header button{background:#e2eddf;color:#103831}
+.hero{background:#064d40;padding:clamp(18px,4vw,34px);border-radius:24px;color:white}
+.hero small,.metrics strong{color:#dbf881}
+.metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:20px}
+.shell .metrics a{background:#ffffff12;color:white;text-decoration:none;padding:14px;border-radius:16px;font-size:14px}
+.metrics strong{display:block;font-size:clamp(18px,3vw,26px);margin-top:6px}
+.shell nav{margin:18px 0;justify-content:flex-start;gap:4px}
+.shell nav a{padding:10px 14px;border-radius:12px;text-decoration:none}
+.shell nav a[aria-current],.shell nav a:hover{background:#dbf881;color:#103831}
+.filters{display:grid;grid-template-columns:1fr auto auto;gap:10px;margin-bottom:10px}
+.shell input{background:white;min-width:0}
+.shell article{background:white;padding:18px;border:1px solid #dce5db;border-radius:18px;margin:10px 0}
+.shell em{background:#edf4de;border-radius:16px;padding:4px 12px;font-size:14px;font-style:normal;text-transform:capitalize}
+.shell p{margin-top:8px;font-size:15px}
+.shell summary{cursor:pointer;font-weight:650;color:#006049;padding:10px 0}
+.shell article form{display:inline-block;margin:8px 8px 0 0}
+.shell footer{justify-content:center}
+@media(max-width:680px){.metrics{grid-template-columns:1fr 1fr}.filters{grid-template-columns:1fr auto}.filters input[type=search]{grid-column:1/-1}.shell nav a{padding:10px}.shell{padding:12px}.hero h1{font-size:28px}}
