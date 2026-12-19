@@ -47,7 +47,7 @@ export default async function Store({searchParams}:{searchParams:Promise<Params>
         <form role="search" action="/customer">
           {shop&&<input type="hidden" name="shop" value={shop}/>}
           {category&&<input type="hidden" name="category" value={category}/>}
-          <input type="search" name="q" aria-label="Search shops and products" maxLength={80} placeholder="Search shops & items" defaultValue={q}/>
+          <input type="search" name="q" aria-label="Search shops and products" maxLength={80} placeholder="Search items" defaultValue={q}/>
           <button>Search</button>
         </form>
       </div>
@@ -61,7 +61,7 @@ export default async function Store({searchParams}:{searchParams:Promise<Params>
       <h2>Local shops</h2>
       {data.stores.length?<div className={styles.grid}>{data.stores.map((s:Row)=>
         <a key={String(s.id)} aria-current={shop===String(s.id)?'page':undefined} href={url(category,String(s.id))}>
-          <b>{String(s.name)}</b><span>{shop===String(s.id)?'Selected':'Browse →'}</span></a>)}</div>:
+          <b><i aria-hidden="true">{String(s.name).trim().slice(0,1).toUpperCase()}</i>{String(s.name)}</b><span>{shop===String(s.id)?'Selected':'Browse →'}</span></a>)}</div>:
         <article><b>{filtered?'No matching shops':'Shops are coming to Pavagada'}</b>
         <p>{filtered?'Try a different name or category.':'Local shops will appear here once approved.'}</p></article>}
       {(data.stores.length>0||shop)&&<><h2>Products</h2>
@@ -71,7 +71,7 @@ export default async function Store({searchParams}:{searchParams:Promise<Params>
         <small>{String(i.category??'Local goods')}</small>
         <b>{String(i.name)}</b><p>{String(i.store)}</p>
         <strong>{money.format(Number(i.price_paise)/100)}</strong>
-        <span>{Number(i.stock)>0?'In stock':'Out of stock'}</span>
+        <span className={Number(i.stock)>0?styles.stock:styles.sold}>{Number(i.stock)>0?'In stock':'Out of stock'}</span>
         <Quantity id={Number(i.id)} n={Number(basket.items.find((x:Row)=>x.id===i.id)?.quantity??0)} stock={Number(i.stock)} back={url(category,shop)}/></article>)}</div>
       {!data.items.length&&<p>No products available for this selection.</p>}</>}
       </>}

@@ -24,7 +24,12 @@ try{
  }
  await db.batch([
   "INSERT INTO shops(id,owner_id,name,approved) VALUES(1,2,'Demo shop',1)",
-  "INSERT INTO products VALUES(1,1,NULL,'Tea',1250,2)",
+  "INSERT INTO categories VALUES(1,'Groceries'),(2,'Fruit and vegetables'),(3,'Dairy'),(4,'Beverages')",
+  "INSERT INTO products VALUES(1,1,4,'Tea',1250,2),(2,1,3,'Milk',2900,3),(3,1,1,'Premium long grain basmati rice',51000,0),(4,1,2,'Tomatoes',3500,10)",
+  "INSERT INTO addresses VALUES(1,1,'Sample house, main street')",
+  "INSERT INTO settings VALUES('delivery:1:Town','2')",
+  "INSERT INTO carts VALUES(1,1,1)",
+  "INSERT INTO cart_items VALUES(1,1,1,1)",
   "INSERT INTO orders(id,customer_id,shop_id,address_snapshot,fee_paise,status) VALUES(1,1,1,'Sample',1000,'delivered')",
   "INSERT INTO order_items VALUES(1,1,1,1,1250)",
   "INSERT INTO deliveries VALUES(1,3,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)",
@@ -72,6 +77,10 @@ try{
    assert.ok([303,307,308,403,404].includes(denied.status),role+' unauthorized '+denied.status);
   }
   console.log(role,'passed, including signed-out and three wrong roles');
+ }
+ if(process.argv.includes('--layout')){
+  const {checkLayout}=await import('./layout.mjs');
+  await checkLayout('http://127.0.0.1:'+port,tokens);
  }
 }finally{
  if(child.exitCode===null){const end=once(child,'exit');child.kill();await end}

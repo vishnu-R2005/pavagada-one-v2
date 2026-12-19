@@ -78,3 +78,25 @@
 .bill li{display:flex;justify-content:space-between;gap:10px;font-size:14px}
 .cancel summary{color:#932d1a;font-weight:650;font-size:14px;padding:12px 0;cursor:pointer}
 .cancel button{background:#932d1a;margin-top:10px}
+
+.grid a b{display:flex;align-items:center;gap:10px;min-width:0}
+.grid i{display:grid;place-items:center;font-style:normal;font-size:20px;border-radius:13px;width:42px;height:42px;flex-shrink:0;background:#e1f2de;color:#135943}
+.grid a:nth-child(3n+2) i{background:#ffefd0;color:#89430b}
+.grid a:nth-child(3n) i{background:#e2eefb;color:#254b72}
+.products .stock{color:#006049;font-weight:650}
+.products .sold{color:#952e14;font-weight:650}
+.products article{min-width:0;box-shadow:0 3px 9px #10383106}
+.store .products button[value=add]:enabled{background:#effae6;color:#00503d;border:1px solid #54916c}
+.store .products button[value=add]:hover:enabled{background:var(--lime)}
+.store .bar{z-index:4}
+.store .links{box-shadow:0 6px 10px #10383105}
+.store nav[aria-label=Categories] a{max-width:90%;white-space:normal;flex:none}
+.checkout>div{min-width:0}
+.checkout .review article{border:1px solid #a3c6ac;background:#f1faec}
+.checkout .review p{margin:8px 0}
+.checkout .review strong{border-top:1px dashed #a0bdac;padding:12px 0}
+.checkout .qty a{min-width:44px}
+.bill li span:last-child{white-space:nowrap}
+@media(min-width:800px){.checkout{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:28px}.review{position:sticky;top:80px;align-self:start;max-height:calc(100svh - 96px);overflow:auto}.hero svg{bottom:16%;width:55%}.hero form{max-width:570px}.store .bar{max-width:540px;margin-inline:auto}}
+@media(max-width:400px){.hero{padding:14px}.hero svg{width:60%;bottom:36%}.store .qty{gap:6px}.products .qty{gap:2px}.store .products .qty b{font-size:14px}.store .products .qty button{padding-inline:0}.store .bar{gap:6px;padding:12px}.store .links a{font-size:14px}.store .hero button{font-size:14px}}
+@media(hover:hover){.grid a:hover,.products article:hover{border-color:#68a179}}

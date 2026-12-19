@@ -23,3 +23,16 @@ section a{color:var(--leaf);text-decoration:underline;font-weight:650;display:in
 :focus-visible{outline:3px solid #ef9032;outline-offset:3px}
 [role=alert]{color:#a02719;margin-top:12px}
 @media(max-width:740px){main{display:block;padding:0;background:white}aside,section{border-radius:0}aside{min-height:135px}svg{width:44%;left:auto;right:0}.story{display:none}.brand{z-index:1}section{max-width:500px;margin:auto}}
+
+html{scroll-padding-top:76px;text-size-adjust:100%;-webkit-text-size-adjust:100%}
+body{font-variant-numeric:tabular-nums}
+button,input,select,summary,section a,.brand{min-height:44px}
+button,summary,select,a{touch-action:manipulation}
+button,input,select{max-width:100%;min-width:0}
+button:disabled{cursor:not-allowed}
+main>section{min-width:0}
+main>section>form input:focus{border-color:var(--leaf)}
+main>section>form button{box-shadow:0 5px 14px #00524120}
+@media(max-width:740px){main:not(:has(header))>section{padding:clamp(20px,6vw,32px);padding-bottom:max(24px,env(safe-area-inset-bottom))}aside{min-height:112px}h1{font-size:30px}}
+@media(prefers-reduced-motion:no-preference){button,nav a{transition:background-color .16s,color .16s,box-shadow .16s}button:active{transform:translateY(1px)}}
+@media(forced-colors:active){[aria-current=page]{outline:2px solid LinkText}}

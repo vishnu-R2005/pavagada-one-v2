@@ -23,3 +23,7 @@ Run npm run db:init before using this version. Migration 004 adds payment_events
 5. Pay the rider offline. The admin records payment and the assigned rider acknowledges receipt. Review exceptions under Payouts and flag disputed orders for support. Flags pause further payment entries until resolved.
 
 No bank transfers, payment gateway, automatic disbursements or automatic reversals are performed. There is no in-app correction of posted amounts. Resolve discrepancies with the parties before proceeding.
+
+## Responsive layout checks
+
+After npm run build, run node scripts/smoke.mjs --layout with Google Chrome installed. The test starts a loopback server with synthetic accounts and a disposable database. It checks 15 routes at 320, 390, 768 and 1440 CSS pixels for horizontal overflow, clipped controls, control height and a single main landmark. These browser checks supplement physical phone testing.

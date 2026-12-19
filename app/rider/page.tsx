@@ -27,25 +27,26 @@ export default async function Rider({searchParams}:{searchParams:Promise<{error?
  const q=await searchParams;
  const sums=(test:(r:Row)=>boolean,key:string)=>(data.history as Row[]).filter(test).reduce((sum,r)=>sum+Number(r[key]??0),0);
  const form=(action:string,id?:unknown,label?:string)=><form action={update}>
- <input type="hidden" name="order" value={String(id??'')}/>{action==='deliver'&&<label>Cash collected (INR)<input required type="number" min="0" step="0.01" name="cash"/></label>}<button name="action" value={action}>{label??action}</button></form>;
- return <main className={css.shell}>
- <header><a href="/rider" className={css.brand}>Pavagada One <span>Rider</span></a><form action={signOut}><button>Sign out</button></form></header>
- <section className={css.hero}><small>DELIVERY PARTNER</small><h1>Ready to deliver?</h1><p>{String(data.rider.phone)} · {data.online?'You are online':'You are offline'}</p>
+ <input type="hidden" name="order" value={String(id??'')}/>{action==='deliver'&&<label>Cash collected (INR)<input required type="number" inputMode="decimal" min="0" step="0.01" name="cash"/></label>}<button name="action" value={action}>{label??action}</button></form>;
+ return <div className={css.shell}>
+ <header><a href="/rider" className="brand"><span>1</span>Pavagada One</a><form action={signOut}><button>Sign out</button></form></header>
+ <section className={css.hero}><small>DELIVERY PARTNER</small><h1>{data.online?'You are online':'Ready to deliver?'}</h1><p>{String(data.rider.phone)} · {data.active.length} active / {data.available.length} available</p>
  {form(data.online?'offline':'online',undefined,data.online?'Go offline':'Go online')}</section>
  {q.error&&<p role="alert" className={css.alert}>{q.error.slice(0,160)}</p>}
  {q.saved&&<p role="status">Delivery updated successfully.</p>}
- <section><div className={css.heading}><h2>My active deliveries</h2><a href="/rider">Refresh</a></div>
+ <nav aria-label="Rider shortcuts"><a href="#active">Active ({data.active.length})</a><a href="#available">Available</a><a href="#earnings">Earnings</a></nav>
+ <div className={css.routes}><section id="active"><div className={css.heading}><h2>My active deliveries</h2><a href="/rider">Refresh</a></div>
  {!data.active.length&&<article>No active deliveries yet.</article>}
  {(data.active as Row[]).map(o=><article key={String(o.id)}><small>ORDER #{String(o.id)} · {o.status==='ready'?'GO TO SHOP':'ON THE WAY'}</small>
  <h3>{String(o.shop)}</h3><p>Pickup: {String(o.shop_contact??o.shop)}</p><h3>Collect {money(o.due)} in cash</h3><p>Deliver to: {String(o.address_snapshot)}</p><p>Delivery fee: {money(o.fee_paise)}</p>
  {form(o.status==='ready'?'pickup':'deliver',o.id,o.status==='ready'?'Confirm pickup':'Confirm cash and delivery')}
  </article>)}</section>
- <section><h2>Available orders</h2><p>First rider to accept gets the order. Go online to accept.</p>
+ <section id="available"><h2>Available orders</h2><p>First rider to accept gets the order. Go online to accept.</p>
  {!data.available.length&&<article>No orders ready for pickup.</article>}
  {(data.available as Row[]).map(o=><article key={String(o.id)}><small>ORDER #{String(o.id)}</small><h3>{String(o.shop)}</h3>
  <p>Delivery fee: {money(o.fee_paise)}</p>
  {data.online?form('claim',o.id,'Accept delivery'):<p>Go online to accept this order.</p>}</article>)}</section>
- <section><h2>Delivery history</h2><div className={css.stats}><article><small>Completed</small><strong>{data.history.length}</strong></article>
+ </div><section id="earnings"><h2>Delivery history</h2><div className={css.stats}><article><small>Completed</small><strong>{data.history.length}</strong></article>
  <article><small>Delivery fees (indicative)</small><strong>{money((data.history as Row[]).reduce((n:number,o:Row)=>n+Number(o.fee_paise),0))}</strong></article></div>
  <h2>My earnings</h2>
  <div className={css.stats}>
@@ -62,5 +63,5 @@ export default async function Rider({searchParams}:{searchParams:Promise<{error?
  o.earnings==null?<p>Earnings awaiting approval</p>:<><p>Earnings {money(o.earnings)}</p>
  {o.acknowledged?<strong>Received</strong>:o.paid?form('acknowledged',o.id,'I received '+money(o.earnings)):<p>Approved, awaiting payment</p>}</>}
  </article>)}</section>
- </main>;
+ </div>;
 }

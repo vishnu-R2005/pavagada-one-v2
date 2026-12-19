@@ -24,3 +24,13 @@
 .shell article form{display:inline-block;margin:8px 8px 0 0}
 .shell footer{justify-content:center}
 @media(max-width:680px){.metrics{grid-template-columns:1fr 1fr}.filters{grid-template-columns:1fr auto}.filters input[type=search]{grid-column:1/-1}.shell nav a{padding:10px}.shell{padding:12px}.hero h1{font-size:28px}}
+
+.shell header a{text-decoration:none;font-size:clamp(17px,5vw,22px)}
+.shell header button{font-size:14px;padding:8px}
+.shell nav{position:sticky;top:0;background:#f5f7f2;padding:8px 0;z-index:2}
+.shell nav a{font-size:15px}
+.shell article form{max-width:100%}
+.shell summary{padding:10px 0;cursor:pointer;font-weight:650}
+.shell article label{margin-top:6px}
+.shell input,.shell select{max-width:100%}
+@media(max-width:680px){.shell nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:8px 0;position:static}.shell nav a{padding:10px 2px;text-align:center;font-size:14px}.shell .filters{grid-template-columns:minmax(0,1fr) auto}.shell .metrics{gap:8px}.shell .metrics a{padding:12px;font-size:13px}.shell article{padding:14px}.row b{min-width:0}.shell .hero{padding:16px}}

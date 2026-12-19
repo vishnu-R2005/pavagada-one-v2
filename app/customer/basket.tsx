@@ -67,7 +67,7 @@ export function Checkout({basket:b,area,selected,edit}:{basket:Basket,area:strin
  <b>{String(a.address)}</b>
  <form action={mutate} className={styles.qty}>
  <a href={link(String(a.id))}>{a===addr?'✓ Selected':'Use this'}</a>
- <a href={back+'&edit='+a.id}>Edit</a>
+ <a aria-label="Edit address" href={back+'&edit='+a.id}>Edit</a>
  <input type="hidden" name="back" value={back}/>
  <input type="hidden" name="id" value={String(a.id)}/><button name="action" value="delete">Delete</button>
  </form></article>)}
@@ -77,7 +77,7 @@ export function Checkout({basket:b,area,selected,edit}:{basket:Basket,area:strin
  <label>{editing?'Edit address':'New address'}<input name="address" defaultValue={String(editing?.address??'')} required minLength={6} maxLength={240} placeholder="House, street and village"/></label>
  <button name="action" value="save">{editing?'Update address':'Save address'}</button>
  </form></div>
- <div><h2>Delivery area</h2>
+ <div className={styles.review}><h2>Delivery area</h2>
  {zone?<><p>Choose the area matching your address. ₹5/km up to 20 km.</p>
  <nav>{b.zones.map(z=><a key={z.area} aria-current={z===zone?'page':undefined} href={link(String(addr?.id??''),z.area)}>{z.area} · {z.km} km</a>)}</nav></>:<p>Delivery rates are not available for this shop yet.</p>}
  <h2>Order total</h2><article>

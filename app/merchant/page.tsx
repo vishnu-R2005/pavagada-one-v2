@@ -58,10 +58,10 @@ export default async function Merchant({searchParams}:{searchParams:Promise<Reco
  {shop&&<>
  <div className={css.hero}>
  <small>MERCHANT · {!shop.approved?'PENDING APPROVAL':shop.closed?'CLOSED':'OPEN'}</small>
- <h1>{String(shop.name)}</h1><p>{String(shop.contact??'')}</p>
+ <h1>{String(shop.name)}</h1><div className={css.metrics}><span>{active.length} active orders</span><span>{products.length} products</span></div><p>{String(shop.contact??'')}</p>
  {shop.approved?<form action={submit}>{fields()}<button name="action" value={shop.closed?'open':'close'}>{shop.closed?'Open shop':'Close shop'}</button></form>:<p>You can prepare your products while waiting for approval.</p>}
  </div>
- <nav>{['Orders','Products','Sales'].map(t=><a key={t} aria-current={tab===t?'page':undefined} href={url(id,t)}>{t}{t==='Orders'?' · '+active.length:''}</a>)}</nav>
+ <nav aria-label="Shop management">{['Orders','Products','Sales'].map(t=><a key={t} aria-current={tab===t?'page':undefined} href={url(id,t)}>{t}{t==='Orders'?' · '+active.length:''}</a>)}</nav>
  {tab==='Orders'?<>
  <div className={css.row}><h2>Order queue</h2><a href={url(id,tab)}>Refresh</a></div>
  {!active.length&&<article>No orders waiting for you.</article>}

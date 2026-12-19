@@ -21,3 +21,14 @@
 .shell p{font-size:14px}
 .pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .pair input{min-width:0}
+
+.metrics{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.metrics span{background:#ffffff19;color:#f1ffcf;border-radius:20px;padding:6px 12px;font-size:14px}
+.shell nav[aria-label]{position:sticky;top:0;background:#f6f8f1;z-index:2;padding:8px 0}
+.shell summary{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.shell summary::after{content:'+';font-size:18px}
+.shell details[open]>summary::after{content:'-'}
+.shell .row>*{min-width:0}
+.shell .row a{flex-shrink:0}
+.shell .pair>*{min-width:0}
+@media(max-width:400px){.shell header a{font-size:17px}.shell .hero{padding:18px}.shell nav a{font-size:13px}.shell article,.shell details{padding:12px}.shell .pair{gap:8px}.shell .pair b{font-size:16px}.shell select{min-width:0}}

@@ -37,11 +37,11 @@ export default async function Admin({searchParams}:{searchParams:Promise<Params>
  const button=(id:unknown,action:string,title:string)=><form action={update}>
  <input type="hidden" name="id" value={String(id)}/>
  {Object.entries({view,filter,q:search,page}).map(([k,v])=><input key={k} type="hidden" name={k} value={String(v)}/>)}
- {action==='earnings'&&<label>Agreed rider earnings (INR)<input name="amount" type="number" step="0.01" min="0.01" required/></label>}
+ {action==='earnings'&&<label>Agreed rider earnings (INR)<input name="amount" inputMode="decimal" type="number" step="0.01" min="0.01" required/></label>}
  <button name="action" value={action}>{title}</button></form>;
  const placeholder=view==='Activity'?'Action or ID':view==='Users'?'Phone or user ID':view==='Shops'?'Shop, phone or ID':'Shop or order ID';
  return <div className={css.shell}>
- <header><b>Pavagada One</b><form action={signOut}><button>Sign out</button></form></header>
+ <header><a href="/admin" className="brand"><span>1</span>Pavagada One</a><form action={signOut}><button>Sign out</button></form></header>
  <div className={css.hero}><small>ADMIN DASHBOARD</small><h1>Orders and cash</h1>
  <div className={css.metrics}>
  <a href={url('Orders','active')}>Active orders<strong>{String(stats.active)}</strong></a>
@@ -55,7 +55,7 @@ export default async function Admin({searchParams}:{searchParams:Promise<Params>
  <p>Delivery fees received {money(stats.fees)} / Rider pay due {money(stats.payable)} / Recorded paid {money(stats.paid)}</p>
  </details>
  <a href={url('Orders','flagged')}>Support flags ({String(stats.flags)})</a>
- <nav>{['Orders','Cash','Payouts','Shops','Users','Activity'].map(v=><a key={v} href={url(v)} aria-current={view===v?'page':undefined}>{v}</a>)}</nav>
+ <nav aria-label="Administration">{['Orders','Cash','Payouts','Shops','Users','Activity'].map(v=><a key={v} href={url(v)} aria-current={view===v?'page':undefined}>{v}</a>)}</nav>
  {q.error&&<p role="alert">Unable to approve. Check the role, active orders or settlement status.</p>}
  {q.saved&&<p role="status">Saved successfully.</p>}
  {view==='Payouts'&&<p>Record offline exchanges only. Verify shop cash first. The rider returns the full delivery fee separately from their earnings.</p>}
