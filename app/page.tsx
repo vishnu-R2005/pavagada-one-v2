@@ -13,5 +13,5 @@ export default async function Home({searchParams}:{searchParams:Promise<{new?:st
  <label>Password<input name="password" type="password" required minLength={12} maxLength={128} placeholder="At least 12 characters" autoComplete={create?'new-password':'current-password'}/></label>
  {q.error&&<p role="alert">{q.error==='service'?'Service unavailable. Please try again.':'Check your details or try again in 10 minutes.'}</p>}
  <button>{create?'Create account':'Sign in'}</button></form>
- <a href={create?'/':'/?new=1'}>{create?'Already registered? Sign in':'New here? Create an account'}</a></>
+ <a href={create?'/':'/?new=1'}>{create?'Already registered? Sign in':'New here? Create an account'}</a><br/><a href="/help">Help and privacy</a></>
 }

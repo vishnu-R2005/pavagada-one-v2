@@ -49,6 +49,7 @@ export async function manage(db,token,input){
    if(action==='open'||action==='close'){
     if(action==='open'){
      requireThat(s.approved,'Wait for shop approval.');
+     requireThat((await run("SELECT 1 FROM settings WHERE key LIKE ? AND CAST(value AS REAL)>0 AND CAST(value AS REAL)<=20 LIMIT 1",'delivery:'+shop+':%')).length,'Ask the admin to add a delivery area first.');
      await run('DELETE FROM settings WHERE key=?','closed:'+shop);
     }else await run("INSERT OR REPLACE INTO settings VALUES(?,'1')",'closed:'+shop);
    }else if(action==='product'){

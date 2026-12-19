@@ -1,4 +1,5 @@
 import {OrderTimeline,statusText} from '../OrderTimeline';
+import Inbox from '../Inbox';
 import {cookies} from 'next/headers';
 import {redirect} from 'next/navigation';
 import {revalidatePath} from 'next/cache';
@@ -52,7 +53,7 @@ export default async function Merchant({searchParams}:{searchParams:Promise<Reco
   {p&&<details><summary>Remove product</summary><button formNoValidate className={css.danger} name="action" value="remove">Confirm removal</button></details>}
  </form>;
  return <div className={css.shell}>
- <header><a className="brand" href="/merchant"><span>1</span>Pavagada One</a><form action={signOut}><button>Sign out</button></form></header>
+ <header><a className="brand" href="/merchant"><span>1</span>Pavagada One</a><form action={signOut}><button>Sign out</button></form></header><Inbox/>
  {shops.length>1&&<nav>{shops.map(s=><a key={String(s.id)} href={url(String(s.id),tab)} aria-current={s.id===shop.id?'page':undefined}>{String(s.name)}</a>)}</nav>}
  {q.error?<p role="alert">{String(q.error).slice(0,120)}</p>:q.saved?<p role="status">Changes saved</p>:null}
  {shop&&<>

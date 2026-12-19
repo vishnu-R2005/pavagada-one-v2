@@ -21,3 +21,17 @@ export async function signOut(){
   jar.delete(cookieName);
   redirect('/');
 }
+
+export async function seen(id:number){
+ const {markRead}=await import('../db/inbox.mjs');
+ const db=database();
+ try{await markRead(db,(await cookies()).get(cookieName)?.value,id)}finally{db.close()}
+}
+export async function signOutAll(){
+ const {revokeAll}=await import('../db/auth.mjs');
+ const jar=await cookies();
+ const db=database();
+ try{await revokeAll(db,jar.get(cookieName)?.value)}finally{db.close()}
+ jar.delete(cookieName);
+ redirect('/');
+}

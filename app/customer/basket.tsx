@@ -83,7 +83,7 @@ export function Checkout({basket:b,area,selected,edit}:{basket:Basket,area:strin
  <h2>Order total</h2><article>
  <p>Items · {money(b.subtotal)}</p>
  {zone&&<><p>Delivery · {money(zone.fee)}</p><strong>Pay on delivery · {money(b.subtotal+zone.fee)}</strong></>}
- {addr&&zone?<form action={mutate}>
+ {process.env.NODE_ENV==='production'&&process.env.ACCEPT_ORDERS!=='true'?<p role="status">Ordering is paused.</p>:addr&&zone?<form action={mutate}>
  <p>Deliver to {String(addr.address)}, {zone.area}</p>
  <input type="hidden" name="back" value={back}/>
  <input type="hidden" name="addressId" value={String(addr.id)}/>

@@ -17,4 +17,4 @@ export async function cancelPlaced(tx,order,actor,shop=null){
 
 // The outer query restricts orders by customer or shop. Do not expose actor IDs.
 export const timelineSQL=`(SELECT json_group_array(json_object('event',e.event,'at',e.created_at,'sequence',e.id))
- FROM order_events e WHERE e.order_id=o.id) timeline`;
+ FROM order_events e WHERE e.order_id=o.id AND e.event NOT IN ('cash_handed_over','cash_received','cash_verified')) timeline`;

@@ -1,10 +1,11 @@
 import {recordPayment} from '../../db/payments.mjs';
+import Inbox from '../Inbox';
 import {cookies} from 'next/headers';
 import {redirect} from 'next/navigation';
 import {revalidatePath} from 'next/cache';
 import {database,currentRole,cookieName} from '../session';
 import {signOut} from '../actions';
-import {overview,approve} from '../../db/admin.mjs';
+import {overview,approve,serviceArea} from '../../db/admin.mjs';
 import css from './admin.module.css';
 import type {Row} from '@libsql/client';
 
@@ -15,7 +16,9 @@ async function update(form:FormData){
  let ok=false;
  try{
   const kind=String(form.get('action'));
-  if(['earnings','paid','fee_received'].includes(kind)){
+  if(kind==='zone'||kind==='remove-zone'){
+   await serviceArea(db,(await cookies()).get(cookieName)?.value,String(form.get('id')),String(form.get('area')??''),String(form.get('km')??''),kind==='remove-zone');
+  }else if(['earnings','paid','fee_received'].includes(kind)){
    await recordPayment(db,(await cookies()).get(cookieName)?.value,kind,String(form.get('id')),String(form.get('amount')??''));
   }else await approve(db,(await cookies()).get(cookieName)?.value,String(form.get('action')),String(form.get('id')));
   ok=true;
@@ -34,14 +37,17 @@ export default async function Admin({searchParams}:{searchParams:Promise<Params>
  const db=database();
  const data=await overview(db,(await cookies()).get(cookieName)?.value,q).finally(()=>db.close());
  const {stats,view,filter,search,page,pages}=data;
- const button=(id:unknown,action:string,title:string)=><form action={update}>
+ const button=(id:unknown,action:string,title:string,area?:string)=><form action={update}>
  <input type="hidden" name="id" value={String(id)}/>
  {Object.entries({view,filter,q:search,page}).map(([k,v])=><input key={k} type="hidden" name={k} value={String(v)}/>)}
+ {action==='zone'&&<><label>Village or area<input required name="area" maxLength={64}/></label>
+ <label>Distance in km<input type="number" required min="0.01" max="20" step="0.01" inputMode="decimal" name="km"/></label></>}
+ {area&&<input name="area" type="hidden" value={area}/>}
  {action==='earnings'&&<label>Agreed rider earnings (INR)<input name="amount" inputMode="decimal" type="number" step="0.01" min="0.01" required/></label>}
  <button name="action" value={action}>{title}</button></form>;
  const placeholder=view==='Activity'?'Action or ID':view==='Users'?'Phone or user ID':view==='Shops'?'Shop, phone or ID':'Shop or order ID';
  return <div className={css.shell}>
- <header><a href="/admin" className="brand"><span>1</span>Pavagada One</a><form action={signOut}><button>Sign out</button></form></header>
+ <header><a href="/admin" className="brand"><span>1</span>Pavagada One</a><form action={signOut}><button>Sign out</button></form></header><Inbox/>
  <div className={css.hero}><small>ADMIN DASHBOARD</small><h1>Orders and cash</h1>
  <div className={css.metrics}>
  <a href={url('Orders','active')}>Active orders<strong>{String(stats.active)}</strong></a>
@@ -56,7 +62,7 @@ export default async function Admin({searchParams}:{searchParams:Promise<Params>
  </details>
  <a href={url('Orders','flagged')}>Support flags ({String(stats.flags)})</a>
  <nav aria-label="Administration">{['Orders','Cash','Payouts','Shops','Users','Activity'].map(v=><a key={v} href={url(v)} aria-current={view===v?'page':undefined}>{v}</a>)}</nav>
- {q.error&&<p role="alert">Unable to approve. Check the role, active orders or settlement status.</p>}
+ {q.error&&<p role="alert">Unable to save. Review the details, permissions and current status.</p>}
  {q.saved&&<p role="status">Saved successfully.</p>}
  {view==='Payouts'&&<p>Record offline exchanges only. Verify shop cash first. The rider returns the full delivery fee separately from their earnings.</p>}
  <form className={css.filters} method="get" action="/admin">
@@ -74,7 +80,10 @@ export default async function Admin({searchParams}:{searchParams:Promise<Params>
  <p>Verify identity first. This replaces customer access and ends current sessions.</p>
  {button(r.id,'merchant','Approve as merchant')}{button(r.id,'rider','Approve as rider')}</details>
  :view==='Shops'?<><p>Owner #{String(r.owner_id)} / {String(r.phone)}</p>
- {r.state==='pending'&&button(r.id,'shop','Approve shop')}</>
+ {r.state==='pending'?button(r.id,'shop','Approve shop'):<details><summary>Delivery areas</summary>
+ <p>Use verified route distances. INR 5 per km, up to 20 km. Save the same area name to update it.</p>
+ {(JSON.parse(String(r.areas)) as {name:string,km:string}[]).map(z=><div key={z.name}>{z.name} / {z.km} km {button(r.id,'remove-zone','Remove area',z.name)}</div>)}
+ {button(r.id,'zone','Save delivery area')}</details>}</>
  :<><p>{date(r.created_at)} IST / Customer #{String(r.customer_id)}{r.rider_id!=null?' / Rider #'+r.rider_id:''}</p>
  <p>Items {money(r.items)} + delivery {money(r.fee_paise)} = <b>{money(Number(r.items)+Number(r.fee_paise))}</b></p>
  {r.collected_paise!=null&&<p>Collected {money(r.collected_paise)} / Shop {money(r.shop_paise)}</p>}

@@ -16,6 +16,8 @@ const views={
 };
 const accountList="SELECT id,phone,role state,phone searchable FROM profiles";
 const shopList=`SELECT s.id,s.name,p.phone,s.owner_id,
+ (SELECT json_group_array(json_object('name',substr(key,length('delivery:'||s.id||':')+1),'km',value)) FROM settings
+  WHERE key LIKE 'delivery:'||s.id||':%') areas,
  CASE WHEN s.approved=0 THEN 'pending' WHEN EXISTS(SELECT 1 FROM settings WHERE key='closed:'||s.id)
  THEN 'closed' ELSE 'open' END state,s.name||' '||p.phone searchable
  FROM shops s JOIN profiles p ON p.id=s.owner_id`;
@@ -108,4 +110,25 @@ export async function approve(db,token,action,id){
   await rows(tx,'INSERT INTO admin_activity(actor_id,action,target_id) VALUES(?,?,?)',actor,action,id);
   await tx.commit();
  }catch(e){if(!tx.closed)await tx.rollback();throw e}
+}
+
+export async function serviceArea(db,token,id,area,km,remove=false){
+ const tx=await db.transaction('write');
+ try{
+  const actor=await admin(tx,token);
+  const name=String(area).trim().normalize('NFC');
+  if(!/^[1-9]\d*$/.test(id)||!name||name.length>64||/[:\x00-\x1f]/.test(name))throw Error('Invalid area');
+  if(!remove&&(!/^\d{1,2}(\.\d{1,2})?$/.test(km)||Number(km)<=0||Number(km)>20))throw Error('Invalid distance');
+  const [shop]=await rows(tx,'SELECT id FROM shops WHERE id=? AND approved=1',id);
+  if(!shop)throw Error('Shop approval required');
+  const key='delivery:'+shop.id+':'+name;
+  if(remove){
+   const removed=await rows(tx,'DELETE FROM settings WHERE key=? RETURNING key',key);
+   if(!removed.length)throw Error('Missing area');
+  }else{
+   await rows(tx,'INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value',key,String(Number(km)));
+  }
+  await rows(tx,'INSERT INTO area_log(actor,shop,area,km) VALUES(?,?,?,?)',actor,shop.id,name,remove?null:km);
+  await tx.commit();
+ }catch(err){if(!tx.closed)await tx.rollback();throw err}
 }

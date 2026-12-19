@@ -1,0 +1,7 @@
+details.inbox{background:white;border:1px solid #dce6db;padding:0 14px;border-radius:16px;margin:8px 0;overflow-wrap:anywhere}
+.inbox summary{padding:12px 0;font-weight:700;color:#00513e;cursor:pointer;font-size:14px}
+.inbox span{font-weight:500}
+.inbox ol{max-height:40svh;overflow:auto}
+.inbox li{padding:12px 0;border-bottom:1px solid #e0eadf;font-size:14px}
+.inbox time{display:block;color:#526861}
+.inbox[open]{padding-bottom:14px}

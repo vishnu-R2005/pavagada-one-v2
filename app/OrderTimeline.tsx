@@ -4,7 +4,7 @@ import css from './timeline.module.css';
 const labels:Record<string,string>={
  placed_cod:'Order placed',accepted:'Accepted by shop',ready:'Ready for pickup',
  customer_cancelled:'Cancelled by customer',merchant_rejected:'Declined by shop',
- picked_up:'Out for delivery',delivered:'Delivered'
+ rider_assigned:'Rider assigned',picked_up:'Out for delivery',delivered:'Delivered'
 };
 type Entry={event:string,at:string,sequence:number};
 function events(order:Row):Entry[]{

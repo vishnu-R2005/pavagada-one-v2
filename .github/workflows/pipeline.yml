@@ -32,46 +32,39 @@ jobs:
       - run: npm test
       - run: npm run check
       - run: npm run build
+      - name: Chrome layouts and simulated COD order
+        run: node scripts/smoke.mjs --layout --journey
 
   deploy:
     needs: verify
-    if: >-
-      github.ref == 'refs/heads/main' &&
-      ((github.event_name == 'push' && vars.VERCEL_PREVIEW_ENABLED == 'true') ||
-       (github.event_name == 'workflow_dispatch' && inputs.approve_sha == github.sha &&
-        vars.VERCEL_PRODUCTION_ENABLED == 'true'))
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.approve_sha == github.sha && vars.NETLIFY_PRODUCTION_ENABLED == 'true'
+    environment: production
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    environment: ${{ github.event_name == 'workflow_dispatch' && 'production' || 'preview' }}
-    concurrency:
-      group: vercel-${{ github.event_name }}
-      cancel-in-progress: false
+    concurrency: production
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           persist-credentials: false
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
         with:
           node-version: '24'
-          package-manager-cache: false
-      - run: npm install --global vercel@69.5.0
-      - name: Deploy tested main revision
-        shell: bash
+      - run: npm ci
+      - run: npm install --global netlify-cli@27.31.0
+      - name: Verify launch configuration
+        run: node scripts/preflight.mjs
         env:
-          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
-          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+          TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
+          TURSO_AUTH_TOKEN: ${{ secrets.TURSO_AUTH_TOKEN }}
+          PUBLIC_SUPPORT_CONTACT: ${{ vars.PUBLIC_SUPPORT_CONTACT }}
+          LAUNCH_DOMAIN: ${{ vars.LAUNCH_DOMAIN }}
+      - name: Release approved revision
+        env:
+          NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+          NETLIFY_SITE_ID: ${{ secrets.NETLIFY_SITE_ID }}
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          : "${VERCEL_TOKEN:?Missing Vercel token}" "${VERCEL_ORG_ID:?Missing org}" "${VERCEL_PROJECT_ID:?Missing project}"
-          target=preview
-          flags=()
-          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
-            target=production
-            flags+=(--prod)
-          fi
-          vercel pull --yes --environment="$target" --token="$VERCEL_TOKEN"
-          vercel build "${flags[@]}" --token="$VERCEL_TOKEN"
+          : "${NETLIFY_AUTH_TOKEN:?Missing token}" "${NETLIFY_SITE_ID:?Missing site ID}"
           test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA"
-          vercel deploy --prebuilt "${flags[@]}" --token="$VERCEL_TOKEN"
+          netlify deploy --prod --site "$NETLIFY_SITE_ID"

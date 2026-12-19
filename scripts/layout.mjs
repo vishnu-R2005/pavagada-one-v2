@@ -6,7 +6,7 @@ export async function checkLayout(base,tokens){
  const problems=[];
  let checks=0;
  const routes=[
-  ['','?new=1'],
+  ['','?new=1','help'],
   ['customer','customer?view=cart','customer?view=orders'],
   ['merchant','merchant?shop=1&tab=Products','merchant?shop=1&tab=Sales'],
   ['rider'],

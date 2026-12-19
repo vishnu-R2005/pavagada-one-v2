@@ -45,7 +45,7 @@ await once(listener,'listening');
 const port=String(listener.address().port);
 await new Promise(resolve=>listener.close(resolve));
 const child=spawn(process.execPath,['node_modules/next/dist/bin/next','start','-H','127.0.0.1','-p',port],{
- env:{...process.env,TURSO_DATABASE_URL:url,TURSO_AUTH_TOKEN:'',NODE_ENV:'production'},stdio:'inherit'});
+ env:{...process.env,ACCEPT_ORDERS:'true',TURSO_DATABASE_URL:url,TURSO_AUTH_TOKEN:'',NODE_ENV:'production'},stdio:'inherit'});
 const get=(path,token)=>fetch('http://127.0.0.1:'+port+'/'+path,{redirect:'manual',signal:AbortSignal.timeout(8000),headers:token?{cookie:'po_session='+token}:{}});
 try{
  for(let i=0;i<50;i++){
@@ -81,6 +81,10 @@ try{
  if(process.argv.includes('--layout')){
   const {checkLayout}=await import('./layout.mjs');
   await checkLayout('http://127.0.0.1:'+port,tokens);
+ }
+ if(process.argv.includes('--journey')){
+  const {journey}=await import('./journey.mjs');
+  await journey('http://127.0.0.1:'+port,tokens);
  }
 }finally{
  if(child.exitCode===null){const end=once(child,'exit');child.kill();await end}

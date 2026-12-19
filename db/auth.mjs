@@ -36,3 +36,8 @@ export async function roleFor(db,token){
 export async function logout(db,token){
   if(token)await db.execute({sql:'DELETE FROM sessions WHERE token_hash=?',args:[hash(token)]});
 }
+
+export async function revokeAll(db,token){
+ if(!token)return;
+ await db.execute({sql:'DELETE FROM sessions WHERE profile_id=(SELECT profile_id FROM sessions WHERE token_hash=? AND expires>?)',args:[hash(token),Date.now()]});
+}

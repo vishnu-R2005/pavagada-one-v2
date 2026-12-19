@@ -1,5 +1,6 @@
 import type {Row} from '@libsql/client';
 import {recordPayment,PaymentError} from '../../db/payments.mjs';
+import Inbox from '../Inbox';
 import {cookies} from 'next/headers';
 import {redirect} from 'next/navigation';
 import {revalidatePath} from 'next/cache';
@@ -29,7 +30,7 @@ export default async function Rider({searchParams}:{searchParams:Promise<{error?
  const form=(action:string,id?:unknown,label?:string)=><form action={update}>
  <input type="hidden" name="order" value={String(id??'')}/>{action==='deliver'&&<label>Cash collected (INR)<input required type="number" inputMode="decimal" min="0" step="0.01" name="cash"/></label>}<button name="action" value={action}>{label??action}</button></form>;
  return <div className={css.shell}>
- <header><a href="/rider" className="brand"><span>1</span>Pavagada One</a><form action={signOut}><button>Sign out</button></form></header>
+ <header><a href="/rider" className="brand"><span>1</span>Pavagada One</a><form action={signOut}><button>Sign out</button></form></header><Inbox/>
  <section className={css.hero}><small>DELIVERY PARTNER</small><h1>{data.online?'You are online':'Ready to deliver?'}</h1><p>{String(data.rider.phone)} · {data.active.length} active / {data.available.length} available</p>
  {form(data.online?'offline':'online',undefined,data.online?'Go offline':'Go online')}</section>
  {q.error&&<p role="alert" className={css.alert}>{q.error.slice(0,160)}</p>}

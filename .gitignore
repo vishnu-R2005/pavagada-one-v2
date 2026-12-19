@@ -5,3 +5,7 @@ node_modules/
 *.db*
 *.tsbuildinfo
 next-env.d.ts
+
+.netlify/
+playwright-report/
+test-results/

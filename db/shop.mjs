@@ -58,6 +58,7 @@ export async function change(db,token,input){
    const address=b.addresses.find(a=>String(a.id)===input.addressId);
    const zone=b.zones.find(z=>z.area===input.area);
    check(address&&zone,'Choose a saved address and a valid delivery area.');
+   check(Number.isSafeInteger(b.subtotal+zone.fee)&&b.subtotal+zone.fee<=999999999999,'Order total exceeds cash collection limits.');
    const first=b.items[0];
    check(first.approved&&first.available,'This shop is unavailable.');
    const [order]=await run('INSERT INTO orders(customer_id,shop_id,address_snapshot,fee_paise) VALUES(?,?,?,?) RETURNING id',user,first.shop_id,address.address+', '+zone.area,zone.fee);

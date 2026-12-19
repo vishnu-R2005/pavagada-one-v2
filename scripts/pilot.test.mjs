@@ -1,4 +1,5 @@
-import {overview,approve} from '../db/admin.mjs';
+import {inbox,markRead} from '../db/inbox.mjs';
+import {overview,approve,serviceArea} from '../db/admin.mjs';
 import {riderDashboard,riderAction} from '../db/rider.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
@@ -42,6 +43,14 @@ test('pilot: checkout to verified cash, enforcing roles and sequence',async t=>{
  await assert.rejects(act('open'));
  await approve(db,root,'shop',1);
  await db.batch(["INSERT INTO settings VALUES('delivery:1:Town','2')"],'write');
+ await t.test('area access, updates and removal',async()=>{
+  await assert.rejects(serviceArea(db,buyer,'1','Test','2'));
+  await assert.rejects(serviceArea(db,root,'1','Test','20.01'));
+  await serviceArea(db,root,'1','Test','1.25');
+  const areas=JSON.parse((await overview(db,root,{view:'Shops'})).records[0].areas);
+  assert.ok(areas.some(a=>a.name==='Test'&&a.km==='1.25'));
+  await serviceArea(db,root,'1','Test','',true);
+ });
  await act('open');
  const item={id:'',name:'Tea',price:'12.50',stock:'3'};
  await act('product',item);
@@ -161,6 +170,19 @@ test('pilot: checkout to verified cash, enforcing roles and sequence',async t=>{
   assert.equal(data.events.filter(ev=>ev.amount_paise!=null).length,5);
   assert.ok((await riderDashboard(db,rider)).history[0].acknowledged);
   assert.equal((await riderDashboard(db,second)).history.length,0);
+ });
+ await t.test('scoped notices and read state',async()=>{
+  const messages=await inbox(db,buyer);
+  assert.ok(messages.some(n=>n.event==='delivered'));
+  assert.ok(!messages.some(n=>n.event==='paid'));
+  assert.ok((await inbox(db,rider)).some(n=>n.event==='paid'));
+  assert.ok((await inbox(db,owner)).some(n=>n.event==='placed_cod'));
+  assert.ok((await inbox(db,root)).some(n=>n.event==='cash_received'));
+  await markRead(db,other,messages[0].id);
+  assert.equal((await inbox(db,buyer))[0].read_at,null);
+  await markRead(db,buyer,messages[0].id);
+  assert.ok((await inbox(db,buyer)).every(n=>n.read_at));
+  assert.deepEqual(await inbox(db,''),[]);
  });
  await db.execute("UPDATE cash_settlements SET collected_paise=2249 WHERE order_id=2");
  assert.equal((await list('Cash','mismatch')).length,1);

@@ -26,4 +26,18 @@ No bank transfers, payment gateway, automatic disbursements or automatic reversa
 
 ## Responsive layout checks
 
-After npm run build, run node scripts/smoke.mjs --layout with Google Chrome installed. The test starts a loopback server with synthetic accounts and a disposable database. It checks 15 routes at 320, 390, 768 and 1440 CSS pixels for horizontal overflow, clipped controls, control height and a single main landmark. These browser checks supplement physical phone testing.
+After npm run build, run node scripts/smoke.mjs --layout with Google Chrome installed. The test starts a loopback server with synthetic accounts and a disposable database. It checks 16 routes at 320, 390, 768 and 1440 CSS pixels for horizontal overflow, clipped controls, control height and a single main landmark. These browser checks supplement physical phone testing.
+
+## Final pilot checks
+
+Run npm run db:init before first use of this revision. Migration 005 adds delivery area history and individual in-app notices. Updates appear while the dashboard is open, with a one-minute refresh interval. The latest 30 are shown. Notifications and account also provides sign-out on all devices.
+
+After building, run node scripts/smoke.mjs --layout --journey with Chrome installed. This uses a disposable local database. The sample order, fee handover and payout do not move real money. Run node --env-file=.env.local scripts/preflight.mjs to check the intended pilot database without changing it. A HOLD means a launch requirement is missing.
+
+Keep production order intake paused until the pilot is authorized. Verify the first administrator privately, then approve the merchant and rider accounts. Approve the shop, add verified delivery areas from Shops, add stock and open the shop. Check the real delivery distance, fee, cash procedure and physical phones. Confirm the support contact, privacy notice, account recovery and manual identity checks before launch.
+
+## Deployment
+
+Use a Netlify site without automatic Git publishing. Set TURSO_DATABASE_URL and TURSO_AUTH_TOKEN privately for runtime, plus PUBLIC_SUPPORT_CONTACT and ACCEPT_ORDERS=false. Configure the domain and HTTPS. Set production GitHub environment secrets NETLIFY_AUTH_TOKEN, NETLIFY_SITE_ID, TURSO_DATABASE_URL and TURSO_AUTH_TOKEN for the same target. Set PUBLIC_SUPPORT_CONTACT and LAUNCH_DOMAIN as environment variables in GitHub. Keep the repository variable NETLIFY_PRODUCTION_ENABLED unset until release approval.
+
+Pushes run verification only. For a release, enable the production gate and manually dispatch the workflow with the tested full main commit hash. Verify the deployed site before enabling ACCEPT_ORDERS=true in Netlify and releasing again. For rollback, pause orders and restore a known working deploy with intake disabled. Check outstanding orders before resuming.

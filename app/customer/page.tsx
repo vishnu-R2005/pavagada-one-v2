@@ -1,3 +1,4 @@
+import Inbox from '../Inbox';
 import {cookies} from 'next/headers';
 import {cookieName} from '../session';
 import {review,history} from '../../db/shop.mjs';
@@ -36,7 +37,7 @@ export default async function Store({searchParams}:{searchParams:Promise<Params>
   return <div className={styles.store}>
     <header><a href="/customer" className="brand"><span>1</span>Pavagada One</a>
       <form action={signOut}><button>Sign out</button></form></header>
-    <div className={styles.wrap}>
+    <div className={styles.wrap}><Inbox/>
       <nav className={styles.links} aria-label="Customer navigation"><a href="/customer" aria-current={!["cart","orders"].includes(view)?"page":undefined}>Shop</a><a href="/customer?view=cart" aria-current={view==="cart"?"page":undefined}>Cart ({basket.count})</a><a href="/customer?view=orders" aria-current={view==="orders"?"page":undefined}>Orders</a></nav>
       {raw.error&&<p role="alert">{clean(raw.error)}</p>}
       {view==='orders'?<Orders orders={orders} placed={clean(raw.placed)}/>:view==='cart'?<Checkout basket={basket} area={clean(raw.area)} selected={clean(raw.address)} edit={clean(raw.edit)}/>:<>
