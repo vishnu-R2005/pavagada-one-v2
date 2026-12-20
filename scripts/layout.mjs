@@ -6,7 +6,7 @@ export async function checkLayout(base,tokens){
  const problems=[];
  let checks=0;
  const routes=[
-  ['','?new=1','help'],
+  ['','?new=1','help','admin-preview',...['Cash','Payouts','Shops','Users','Activity'].map(view=>'admin-preview?view='+view)],
   ['customer','customer?view=cart','customer?view=orders'],
   ['merchant','merchant?shop=1&tab=Products','merchant?shop=1&tab=Sales'],
   ['rider'],
@@ -25,6 +25,19 @@ export async function checkLayout(base,tokens){
     if(path==='customer?view=cart')await page.getByText('Place cash order').waitFor({timeout:3000});
     if(path==='customer')await page.getByRole('search').waitFor({timeout:3000});
     if(path==='rider')await page.getByText('My active deliveries').waitFor({timeout:3000});
+    if(path.startsWith('admin-preview')){
+     const view=new URL(page.url()).searchParams.get('view')||'Orders';
+     assert.match(await page.getByRole('status').innerText(),/READ ONLY/);
+     assert.equal(await page.locator('nav [aria-current=page]').innerText(),view);
+     assert.equal(await page.locator('article').count(),view==='Users'?3:2);
+     assert.equal(await page.locator('form,button,input,select,textarea').count(),0);
+     for(const href of await page.locator('a').evaluateAll(nodes=>nodes.map(node=>node.href))){
+      const target=new URL(href);
+      assert.equal(target.origin,base);
+      assert.ok(['/','/admin-preview'].includes(target.pathname));
+     }
+     await page.locator('details').evaluate(el=>el.open=true);
+    }
     if(path.includes('Products'))await page.locator('details').first().evaluate(el=>el.open=true);
     for(const [width,height] of [[320,640],[390,844],[768,1024],[1440,900]]){
      await page.setViewportSize({width,height});
