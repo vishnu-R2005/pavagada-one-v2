@@ -1,6 +1,7 @@
 import {OrderTimeline,statusText} from '../OrderTimeline';
 import type {Row} from '@libsql/client';
 import {mutate} from './mutate';
+import DeliveryPin from './DeliveryPin';
 import styles from './store.module.css';
 const money=(n:number)=>new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR',minimumFractionDigits:0}).format(n/100);
 type Zone={area:string,km:number,fee:number};
@@ -78,7 +79,7 @@ export function Checkout({basket:b,area,selected,edit}:{basket:Basket,area:strin
  <button name="action" value="save">{editing?'Update address':'Save address'}</button>
  </form></div>
  <div className={styles.review}><h2>Delivery area</h2>
- {zone?<><p>Choose the area matching your address. ₹5/km up to 20 km.</p>
+ {zone?<><p>Choose the area matching your address. ₹2/km up to 20 km.</p>
  <nav>{b.zones.map(z=><a key={z.area} aria-current={z===zone?'page':undefined} href={link(String(addr?.id??''),z.area)}>{z.area} · {z.km} km</a>)}</nav></>:<p>Delivery rates are not available for this shop yet.</p>}
  <h2>Order total</h2><article>
  <p>Items · {money(b.subtotal)}</p>
@@ -89,6 +90,7 @@ export function Checkout({basket:b,area,selected,edit}:{basket:Basket,area:strin
  <input type="hidden" name="addressId" value={String(addr.id)}/>
  <input type="hidden" name="area" value={zone.area}/>
  <input type="hidden" name="revision" value={b.revision}/>
+ <DeliveryPin key={String(addr.id)}/>
  <button name="action" value="place">Place cash order</button></form>:<p>Choose an address and delivery area to continue.</p>}
  </article></div></div></>
 }

@@ -32,7 +32,7 @@ test('merchant permissions, availability, inventory, orders and cash',async t=>{
  await act('product',{...item,id:'1',oldStock:'3',oldPrice:'1250',stock:'5'});
  await buy('add');
  await buy('save',{id:'',address:'High street'});
- const place=async()=>buy('place',{addressId:'1',area:'Town',revision:(await review(db,buyer)).revision});
+ const place=async()=>buy('place',{pin:'14.1162,77.2807',addressId:'1',area:'Town',revision:(await review(db,buyer)).revision});
  await act('close');
  assert.equal((await catalog(db)).items.length,0);
  await assert.rejects(place(),/unavailable/);
@@ -51,9 +51,9 @@ test('merchant permissions, availability, inventory, orders and cash',async t=>{
  await assert.rejects(act('reject',{id:'2'}));
  await act('ready',{id:'2'});
  assert.equal((await read()).orders[0].status,'ready');
- await db.batch(["UPDATE orders SET status='delivered' WHERE id=2","INSERT INTO deliveries(order_id,rider_id) VALUES(2,2)","INSERT INTO cash_settlements VALUES(2,2250,1250,'a','b','c')"],'write');
+ await db.batch(["UPDATE orders SET status='delivered' WHERE id=2","INSERT INTO deliveries(order_id,rider_id) VALUES(2,2)","INSERT INTO cash_settlements VALUES(2,1650,1250,'a','b','c')"],'write');
  const [order]=(await read()).orders;
  assert.equal(order.amount,1250);
  assert.equal(order.shop_paise,1250);
- assert.equal(order.collected_paise,2250);
+ assert.equal(order.collected_paise,1650);
 });

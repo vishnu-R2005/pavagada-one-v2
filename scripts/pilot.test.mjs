@@ -58,7 +58,7 @@ test('pilot: checkout to verified cash, enforcing roles and sequence',async t=>{
  await act('product',{...item,id:'1',oldStock:'3',oldPrice:'1250',stock:'5'});
  await buy('add');
  await buy('save',{id:'',address:'High street'});
- const place=async()=>buy('place',{addressId:'1',area:'Town',revision:(await review(db,buyer)).revision});
+ const place=async()=>buy('place',{pin:'14.1162,77.2807',addressId:'1',area:'Town',revision:(await review(db,buyer)).revision});
  await act('close');
  assert.equal((await catalog(db)).items.length,0);
  await assert.rejects(place(),/unavailable/);
@@ -89,18 +89,18 @@ test('pilot: checkout to verified cash, enforcing roles and sequence',async t=>{
  await ride('claim');
  await assert.rejects(ride('claim','',second));
  await assert.rejects(ride('pickup','',second));
- await assert.rejects(ride('deliver','22.50'));
+ await assert.rejects(ride('deliver','16.50'));
  await ride('pickup');
  await assert.rejects(ride('pickup'));
- assert.equal((await riderDashboard(db,rider)).active[0].due,2250);
- await assert.rejects(ride('deliver','22.49'));
- await assert.rejects(ride('deliver','22.51'));
+ assert.equal((await riderDashboard(db,rider)).active[0].due,1650);
+ await assert.rejects(ride('deliver','16.49'));
+ await assert.rejects(ride('deliver','16.51'));
  assert.equal((await read()).orders[0].status,'picked_up');
- await ride('deliver','22.50');
- await assert.rejects(ride('deliver','22.50'));
+ await ride('deliver','16.50');
+ await assert.rejects(ride('deliver','16.50'));
  const [order]=(await read()).orders;
  assert.equal(order.shop_paise,1250);
- assert.equal(order.collected_paise,2250);
+ assert.equal(order.collected_paise,1650);
  await assert.rejects(receipt());
  await assert.rejects(ride('handover','',second));
  await ride('handover');
@@ -137,7 +137,7 @@ test('pilot: checkout to verified cash, enforcing roles and sequence',async t=>{
  assert.equal(summary.stats.unsettled,0);
  assert.equal(summary.events.at(-1).event,'cash_verified');
  await t.test('separate fee return, earnings and payment acknowledgement',async()=>{
-  assert.equal((await history(db,buyer)).find(o=>o.id===2).collected_paise,2250);
+  assert.equal((await history(db,buyer)).find(o=>o.id===2).collected_paise,1650);
   assert.equal((await list('Payouts','fee_due')).length,1);
   await assert.rejects(pay(second,'fee_sent'));
   await assert.rejects(pay(root,'fee_received'));
@@ -164,7 +164,7 @@ test('pilot: checkout to verified cash, enforcing roles and sequence',async t=>{
   await assert.rejects(pay(rider,'acknowledged'));
   const data=await overview(db,root,{view:'Payouts',filter:'complete'});
   assert.equal(data.stats.paid,825);
-  assert.equal(data.stats.fees,1000);
+  assert.equal(data.stats.fees,400);
   assert.equal(data.stats.payable,0);
   assert.equal(data.records.length,1);
   assert.equal(data.events.filter(ev=>ev.amount_paise!=null).length,5);
@@ -184,7 +184,7 @@ test('pilot: checkout to verified cash, enforcing roles and sequence',async t=>{
   assert.ok((await inbox(db,buyer)).every(n=>n.read_at));
   assert.deepEqual(await inbox(db,''),[]);
  });
- await db.execute("UPDATE cash_settlements SET collected_paise=2249 WHERE order_id=2");
+ await db.execute("UPDATE cash_settlements SET collected_paise=1649 WHERE order_id=2");
  assert.equal((await list('Cash','mismatch')).length,1);
  assert.ok((await riderDashboard(db,rider)).history[0].handed_over_at);
 });

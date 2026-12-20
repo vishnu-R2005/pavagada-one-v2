@@ -81,7 +81,7 @@ export default async function Admin({searchParams}:{searchParams:Promise<Params>
  {button(r.id,'merchant','Approve as merchant')}{button(r.id,'rider','Approve as rider')}</details>
  :view==='Shops'?<><p>Owner #{String(r.owner_id)} / {String(r.phone)}</p>
  {r.state==='pending'?button(r.id,'shop','Approve shop'):<details><summary>Delivery areas</summary>
- <p>Use verified route distances. INR 5 per km, up to 20 km. Save the same area name to update it.</p>
+ <p>Use distances from Pavagada Circle (Shani Mahatma Temple). INR 2 per km, up to 20 km. Save the same area name to update it.</p>
  {(JSON.parse(String(r.areas)) as {name:string,km:string}[]).map(z=><div key={z.name}>{z.name} / {z.km} km {button(r.id,'remove-zone','Remove area',z.name)}</div>)}
  {button(r.id,'zone','Save delivery area')}</details>}</>
  :<><p>{date(r.created_at)} IST / Customer #{String(r.customer_id)}{r.rider_id!=null?' / Rider #'+r.rider_id:''}</p>

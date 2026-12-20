@@ -13,7 +13,7 @@ export async function mutate(form:FormData){
  const db=database();
  let target=back;
  try{
-  const id=await change(db,(await cookies()).get(cookieName)?.value,Object.fromEntries(['id','action','address','addressId','revision','area'].map(k=>[k,String(form.get(k)??'')])));
+  const id=await change(db,(await cookies()).get(cookieName)?.value,Object.fromEntries(['id','action','address','addressId','revision','area','pin'].map(k=>[k,String(form.get(k)??'')])));
   if(id)target='/customer?view=orders&placed='+id;
  }catch(e){
   target=back+(back.includes('?')?'&':'?')+'error='+encodeURIComponent(e instanceof CheckoutError?e.message:'Unable to save. Check orders before retrying.');

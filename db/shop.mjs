@@ -6,6 +6,18 @@ export class CheckoutError extends Error {}
 function check(value,message='Please reload and try again.'){
  if(!value)throw new CheckoutError(message);
 }
+// Straight-line radius from the confirmed Pavagada Circle pin by Shani Mahatma Temple.
+export function withinRadius(pin){
+ if(typeof pin!=='string'||pin.length>80)return false;
+ const parts=pin.split(',').map(v=>v.trim());
+ if(parts.length!==2||!parts.every(v=>/^-?\d+(?:\.\d+)?$/.test(v)))return false;
+ const [lat,lon]=parts.map(Number);
+ if(Math.abs(lat)>90||Math.abs(lon)>180)return false;
+ const r=Math.PI/180;
+ const a=Math.sin((lat-14.0982)*r/2)**2+
+  Math.cos(lat*r)*Math.cos(14.0982*r)*Math.sin((lon-77.2807)*r/2)**2;
+ return 12742.0176*Math.asin(Math.sqrt(a))<=20+1e-10;
+}
 async function customer(db,token){
  const [person]=await rows(db,"SELECT id FROM profiles JOIN sessions ON profiles.id=sessions.profile_id WHERE token_hash=? AND expires>? AND role='customer'",hash(token||''),Date.now());
  check(person,'Sign in as a customer to continue.');
@@ -28,7 +40,7 @@ async function details(db,id){
   const prefix='delivery:'+b.items[0].shop_id+':';
   for(const z of await rows(db,'SELECT key,value FROM settings WHERE key LIKE ? ORDER BY key',prefix+'%')){
    const km=Number(z.value);
-   if(Number.isFinite(km)&&km>0&&km<=20)zones.push({area:z.key.slice(prefix.length),km,fee:Math.round(km*500)});
+   if(Number.isFinite(km)&&km>0&&km<=20)zones.push({area:z.key.slice(prefix.length),km,fee:Math.round(km*200)});
   }
  }
  const revision=hash(JSON.stringify([b.items.map(x=>[x.id,x.quantity,x.price_paise,x.shop_id]),addresses,zones]));
@@ -57,11 +69,12 @@ export async function change(db,token,input){
    check(b.count&&input.revision===b.revision,'Your cart or delivery details changed. Review them again.');
    const address=b.addresses.find(a=>String(a.id)===input.addressId);
    const zone=b.zones.find(z=>z.area===input.area);
+   check(withinRadius(input.pin),'Choose a delivery pin within 20 km of Pavagada Circle.');
    check(address&&zone,'Choose a saved address and a valid delivery area.');
    check(Number.isSafeInteger(b.subtotal+zone.fee)&&b.subtotal+zone.fee<=999999999999,'Order total exceeds cash collection limits.');
    const first=b.items[0];
    check(first.approved&&first.available,'This shop is unavailable.');
-   const [order]=await run('INSERT INTO orders(customer_id,shop_id,address_snapshot,fee_paise) VALUES(?,?,?,?) RETURNING id',user,first.shop_id,address.address+', '+zone.area,zone.fee);
+   const [order]=await run('INSERT INTO orders(customer_id,shop_id,address_snapshot,fee_paise) VALUES(?,?,?,?) RETURNING id',user,first.shop_id,address.address+', '+zone.area+' (pin '+input.pin.trim()+')',zone.fee);
    orderId=order.id;
    for(const item of b.items){
     const updated=await run('UPDATE products SET stock=stock-? WHERE id=? AND shop_id=? AND stock>=? RETURNING id',item.quantity,item.id,first.shop_id,item.quantity);

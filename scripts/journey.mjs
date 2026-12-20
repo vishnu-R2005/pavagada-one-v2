@@ -30,6 +30,7 @@ export async function journey(base,tokens){
    console.log('Verified form submission',key);
   };
   await visit(buyer,'/customer?view=cart');
+  await buyer.locator('[name=pin]').fill('14.1162,77.2807');
   await click(buyer,'place');
   await buyer.getByText('Order placed',{exact:true}).first().waitFor();
   await visit(shop,'/merchant');
@@ -43,7 +44,7 @@ export async function journey(base,tokens){
   await click(rider,'online');
   await click(rider,'claim',true);
   await click(rider,'pickup',true);
-  await rider.locator('[name=cash]').fill('22.50');
+  await rider.locator('[name=cash]').fill('16.50');
   await click(rider,'deliver',true);
   await click(rider,'handover',true);
   await visit(shop,'/merchant?shop=1&tab=Sales');
