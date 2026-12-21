@@ -1,4 +1,6 @@
 import {OrderTimeline,statusText} from '../OrderTimeline';
+import ProductPhoto,{Thumbnail} from '../ProductPhoto';
+import {PhotoError} from '../../db/photos.mjs';
 import Inbox from '../Inbox';
 import {cookies} from 'next/headers';
 import {redirect} from 'next/navigation';
@@ -22,8 +24,9 @@ async function submit(form:FormData){
   const id=await manage(db,(await cookies()).get(cookieName)?.value,input);
   target=url(String(id),String(input.tab))+'&saved=1';
  }catch(e){
-  target+='&error='+encodeURIComponent(e instanceof MerchantError?e.message:'Unable to save. Refresh and try again.');
+  target+='&error='+encodeURIComponent(e instanceof MerchantError||e instanceof PhotoError?e.message:'Unable to save. Refresh and try again.');
  }finally{db.close()}
+ revalidatePath('/admin/products');
  revalidatePath('/merchant');
  revalidatePath('/customer');
  redirect(target);
@@ -49,6 +52,7 @@ export default async function Merchant({searchParams}:{searchParams:Promise<Reco
   {categories.map(c=><option key={String(c.id)} value={String(c.id)}>{String(c.name)}</option>)}</select></label>
   <div className={css.pair}><label>Price (₹)<input name="price" type="number" required min="0.01" max="9999999.99" step="0.01" defaultValue={p?Number(p.price_paise)/100:''}/></label>
   <label>Stock<input name="stock" type="number" required min="0" max="999999" defaultValue={String(p?.stock??'')}/></label></div>
+  <ProductPhoto key={String(p?.photo??'empty')} revision={String(p?.photo??'')}/>
   <button name="action" value="product">{p?'Save changes':'Add product'}</button>
   {p&&<details><summary>Remove product</summary><button formNoValidate className={css.danger} name="action" value="remove">Confirm removal</button></details>}
  </form>;
@@ -77,7 +81,7 @@ export default async function Merchant({searchParams}:{searchParams:Promise<Reco
  {orders.filter(o=>!active.includes(o)).map(o=><article key={String(o.id)}>#{String(o.id)} · {statusText(o)} · {money(o.amount)}<p>{String(o.items)} · {date(o)}</p><OrderTimeline order={o}/></article>)}
  </>:tab==='Products'?<>
  <h2>Inventory</h2><details open={!products.length}><summary>+ New product</summary>{product()}</details>
- {products.map(p=><details key={String(p.id)}><summary>{String(p.name)} · {money(p.price_paise)} · {Number(p.stock)?String(p.stock)+' left':'Out of stock'}</summary>{product(p)}</details>)}
+ {products.map(p=><details key={String(p.id)}><summary><Thumbnail revision={String(p.photo??'')}/> {String(p.name)} · {money(p.price_paise)} · {Number(p.stock)?String(p.stock)+' left':'Out of stock'}</summary>{product(p)}</details>)}
  </>:<>
  <h2>Sales & cash</h2>
  <div className={css.pair}><article>Delivered sales<b>{money(delivered.reduce((n,o)=>n+Number(o.amount),0))}</b></article>

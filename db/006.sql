@@ -1,0 +1,5 @@
+CREATE TABLE IF NOT EXISTS product_photos (
+ product_id INTEGER PRIMARY KEY REFERENCES products(id) ON DELETE CASCADE,
+ revision TEXT NOT NULL UNIQUE,
+ jpeg BLOB NOT NULL CHECK(length(jpeg) BETWEEN 1 AND 262144)
+);

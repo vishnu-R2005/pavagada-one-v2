@@ -1,3 +1,4 @@
+import {writePhoto} from './photos.mjs';
 import {cancelPlaced,timelineSQL} from './orders.mjs';
 import {createHash} from 'node:crypto';
 export class MerchantError extends Error {}
@@ -19,7 +20,7 @@ export async function dashboard(db,token,selected){
  const shop=shops.find(s=>String(s.id)===selected)??shops[0];
  if(!shop)return {shops,shop,products:[],categories:[],orders:[]};
  const [products,categories,orders]=await db.batch([
-  {sql:'SELECT * FROM products WHERE shop_id=? ORDER BY name',args:[shop.id]},
+  {sql:'SELECT *, (SELECT revision FROM product_photos WHERE product_id=products.id) photo FROM products WHERE shop_id=? ORDER BY name',args:[shop.id]},
   'SELECT * FROM categories ORDER BY name',
   {sql:`SELECT o.id,o.status,${timelineSQL},o.created_at,group_concat(i.quantity||' × '||p.name,', ') items,
    sum(i.unit_paise*i.quantity) amount,c.collected_paise,c.shop_paise,c.handed_over_at,c.merchant_confirmed_at,c.verified_at
@@ -55,10 +56,12 @@ export async function manage(db,token,input){
    }else if(action==='product'){
     requireThat(name.length>=2&&name.length<=100&&/^\d{1,7}(\.\d{1,2})?$/.test(input.price)&&Number(input.price)>0&&/^\d{1,6}$/.test(input.stock),'Check product name, price and whole-unit stock.');
     const values=[name,input.category||null,Math.round(Number(input.price)*100),Number(input.stock)];
+    let productId=id;
     if(id){
      const updated=await run('UPDATE products SET name=?,category_id=?,price_paise=?,stock=? WHERE id=? AND shop_id=? AND stock=? AND price_paise=? RETURNING id',...values,id,shop,input.oldStock,input.oldPrice);
      requireThat(updated.length,'Stock or price changed. Review the latest values.');
-    }else await run('INSERT INTO products(name,category_id,price_paise,stock,shop_id) VALUES(?,?,?,?,?)',...values,shop);
+    }else productId=(await run('INSERT INTO products(name,category_id,price_paise,stock,shop_id) VALUES(?,?,?,?,?) RETURNING id',...values,shop))[0].id;
+    await writePhoto(tx,productId,input);
    }else if(action==='remove'){
     const removed=await run(`DELETE FROM products WHERE id=? AND shop_id=?
      AND NOT EXISTS(SELECT 1 FROM order_items WHERE product_id=?)

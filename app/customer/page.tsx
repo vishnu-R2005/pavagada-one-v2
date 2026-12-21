@@ -1,3 +1,4 @@
+import {Thumbnail} from '../ProductPhoto';
 import Inbox from '../Inbox';
 import {cookies} from 'next/headers';
 import {cookieName} from '../session';
@@ -68,7 +69,7 @@ export default async function Store({searchParams}:{searchParams:Promise<Params>
       {(data.stores.length>0||shop)&&<><h2>Products</h2>
       {basket.count>0&&<p>Shopping at {String(basket.items[0].store)} · One shop per order</p>}
       <div className={styles.products}>{data.items.map((i:Row)=><article key={String(i.id)}>
-        <div aria-hidden="true" className={styles.tile}>{symbol(String(i.name)+' '+String(i.category))}</div>
+        <div aria-hidden="true" className={styles.tile}><Thumbnail revision={String(i.photo??'')} fallback={symbol(String(i.name)+' '+String(i.category))}/></div>
         <small>{String(i.category??'Local goods')}</small>
         <b>{String(i.name)}</b><p>{String(i.store)}</p>
         <strong>{money.format(Number(i.price_paise)/100)}</strong>

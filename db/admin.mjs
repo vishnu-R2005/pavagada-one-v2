@@ -1,3 +1,4 @@
+import {writePhoto} from './photos.mjs';
 import {createHash} from 'node:crypto';
 const rows=async(db,sql,...args)=>(await db.execute({sql,args})).rows;
 async function admin(db,token){
@@ -139,7 +140,7 @@ export async function inventory(db,token,shop){
  const [store]=await rows(db,'SELECT id,name FROM shops WHERE id=?',shop);
  if(!store)return null;
  const [products,categories]=await db.batch([
-  {sql:'SELECT * FROM products WHERE shop_id=? ORDER BY name,id',args:[store.id]},
+  {sql:'SELECT *, (SELECT revision FROM product_photos WHERE product_id=products.id) photo FROM products WHERE shop_id=? ORDER BY name,id',args:[store.id]},
   'SELECT id,name FROM categories ORDER BY name'
  ],'read');
  return {store,products:products.rows,categories:categories.rows};
@@ -168,8 +169,10 @@ export async function saveProduct(db,token,input){
     !/^\d{1,7}(\.\d{1,2})?$/.test(price)||Number(price)<=0||!/^\d{1,6}$/.test(stock))throw Error('invalid');
    if(category&&(!validId(category)||!(await rows(tx,'SELECT id FROM categories WHERE id=?',category)).length))throw Error('category');
    const values=[name,category||null,Math.round(Number(price)*100),Number(stock),shop];
-   if(action==='add')await rows(tx,'INSERT INTO products(name,category_id,price_paise,stock,shop_id) VALUES(?,?,?,?,?)',...values);
+   let productId=id;
+   if(action==='add')productId=(await rows(tx,'INSERT INTO products(name,category_id,price_paise,stock,shop_id) VALUES(?,?,?,?,?) RETURNING id',...values))[0].id;
    else await rows(tx,'UPDATE products SET name=?,category_id=?,price_paise=?,stock=? WHERE shop_id=? AND id=?',...values,id);
+   await writePhoto(tx,productId,input);
   }
   await tx.commit();
  }catch(err){if(!tx.closed)await tx.rollback();throw err}

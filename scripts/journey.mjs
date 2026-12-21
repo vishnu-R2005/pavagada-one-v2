@@ -29,6 +29,37 @@ export async function journey(base,tokens){
    assert.ok(!p.url().includes('error='),key+' failed');
    console.log('Verified form submission',key);
   };
+  await visit(shop,'/merchant?shop=1&tab=Products');
+  const image=await shop.evaluate(()=>{
+   const c=document.createElement('canvas');
+   c.width=1000;c.height=800;
+   const ctx=c.getContext('2d');ctx.fillStyle='green';ctx.fillRect(0,0,1000,800);
+   return c.toDataURL().split(',')[1];
+  });
+  async function attach(area){
+   await area.locator('input[type=file]').setInputFiles({name:'tea.png',mimeType:'image/png',buffer:Buffer.from(image,'base64')});
+   await area.locator('img[alt="Product preview"]').waitFor();
+  }
+  async function checkPhoto(name){
+   await visit(buyer,'/customer?q='+encodeURIComponent(name));
+   const img=buyer.locator('article').filter({hasText:name}).locator('img');
+   await img.waitFor();
+   await img.evaluate(el=>el.decode());
+   assert.equal(await img.evaluate(el=>el.naturalWidth),640);
+   const src=await img.getAttribute('src');
+   assert.equal((await rider.request.get(base+src)).status(),404);
+   return src;
+  }
+  await shop.getByText('+ New product').click();
+  const creation=shop.locator('form').filter({has:shop.getByRole('button',{name:'Add product'})});
+  await creation.locator('[name=name]').fill('Photo rice');
+  await creation.locator('[name=stock]').fill('5');
+  await creation.locator('[name=price]').fill('55');
+  await attach(creation);
+  await creation.getByRole('button',{name:'Add product'}).click();
+  await shop.locator('summary').filter({hasText:'Photo rice'}).waitFor();
+  await checkPhoto('Photo rice');
+  console.log('Merchant product photo decoded in customer catalog');
   await visit(admin,'/admin?view=Shops');
   await admin.getByText('Manage products').first().click();
   await admin.getByText('+ New product').click();
@@ -40,11 +71,14 @@ export async function journey(base,tokens){
   const tea=admin.locator('article').filter({hasText:'Pilot tea'});
   await tea.getByText('Edit product').click();
   await tea.locator('[name=stock]').fill('12');
+  await attach(tea);
   await tea.getByText('Save changes').click();
   await tea.getByText('12 in stock').waitFor();
+  const oldSrc=await checkPhoto('Pilot tea');
   await tea.getByText('Remove product',{exact:true}).click();
   await tea.getByText('Confirm removal').click();
   await tea.waitFor({state:'detached'});
+  assert.equal((await buyer.request.get(base+oldSrc)).status(),404);
   console.log('Admin product create, edit and remove passed');
   await visit(buyer,'/customer?view=cart');
   await buyer.locator('[name=pin]').fill('14.1162,77.2807');
