@@ -2,6 +2,7 @@ export default {
  poweredByHeader:false,
  // Netlify uses remote Turso. Keep native SQLite for local development and tests.
  ...(process.env.NETLIFY==='true'?{
+  transpilePackages:['@libsql/client'],
   webpack(config){
    config.resolve.alias['@libsql/client$']='@libsql/client/web';
    return config;
