@@ -79,7 +79,7 @@ export default async function Admin({searchParams}:{searchParams:Promise<Params>
  :view==='Users'?r.state==='customer'&&<details><summary>Approve partner access</summary>
  <p>Verify identity first. This replaces customer access and ends current sessions.</p>
  {button(r.id,'merchant','Approve as merchant')}{button(r.id,'rider','Approve as rider')}</details>
- :view==='Shops'?<><p>Owner #{String(r.owner_id)} / {String(r.phone)}</p>
+ :view==='Shops'?<><a href={'/admin/products?shop='+String(r.id)}>Manage products</a><p>Owner #{String(r.owner_id)} / {String(r.phone)}</p>
  {r.state==='pending'?button(r.id,'shop','Approve shop'):<details><summary>Delivery areas</summary>
  <p>Use distances from Pavagada Circle (Shani Mahatma Temple). INR 2 per km, up to 20 km. Save the same area name to update it.</p>
  {(JSON.parse(String(r.areas)) as {name:string,km:string}[]).map(z=><div key={z.name}>{z.name} / {z.km} km {button(r.id,'remove-zone','Remove area',z.name)}</div>)}

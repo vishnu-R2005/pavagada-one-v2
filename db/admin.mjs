@@ -132,3 +132,45 @@ export async function serviceArea(db,token,id,area,km,remove=false){
   await tx.commit();
  }catch(err){if(!tx.closed)await tx.rollback();throw err}
 }
+
+// Product management is scoped to the selected shop, including on writes.
+export async function inventory(db,token,shop){
+ await admin(db,token);
+ const [store]=await rows(db,'SELECT id,name FROM shops WHERE id=?',shop);
+ if(!store)return null;
+ const [products,categories]=await db.batch([
+  {sql:'SELECT * FROM products WHERE shop_id=? ORDER BY name,id',args:[store.id]},
+  'SELECT id,name FROM categories ORDER BY name'
+ ],'read');
+ return {store,products:products.rows,categories:categories.rows};
+}
+
+export async function saveProduct(db,token,input){
+ const tx=await db.transaction('write');
+ try{
+  await admin(tx,token);
+  const {shop,id,action,price,stock,category}=input;
+  const name=String(input.name??'').trim();
+  const validId=v=>/^[1-9]\d*$/.test(v);
+  if(!validId(shop)||!(await rows(tx,'SELECT id FROM shops WHERE id=?',shop)).length)throw Error('shop');
+  if(action!=='add'){
+   if(!validId(id))throw Error('id');
+   const [current]=await rows(tx,'SELECT * FROM products WHERE shop_id=? AND id=?',shop,id);
+   if(!current||JSON.stringify([current.name,current.category_id,current.price_paise,current.stock])!==input.version)throw Error('stale');
+  }
+  if(action==='remove'){
+   const deleted=await rows(tx,`DELETE FROM products WHERE shop_id=? AND id=?
+    AND NOT EXISTS(SELECT 1 FROM order_items WHERE product_id=?)
+    AND NOT EXISTS(SELECT 1 FROM cart_items WHERE product_id=?) RETURNING id`,shop,id,id,id);
+   if(!deleted.length)throw Error('linked');
+  }else{
+   if(!['add','edit'].includes(action)||name.length<2||name.length>100||
+    !/^\d{1,7}(\.\d{1,2})?$/.test(price)||Number(price)<=0||!/^\d{1,6}$/.test(stock))throw Error('invalid');
+   if(category&&(!validId(category)||!(await rows(tx,'SELECT id FROM categories WHERE id=?',category)).length))throw Error('category');
+   const values=[name,category||null,Math.round(Number(price)*100),Number(stock),shop];
+   if(action==='add')await rows(tx,'INSERT INTO products(name,category_id,price_paise,stock,shop_id) VALUES(?,?,?,?,?)',...values);
+   else await rows(tx,'UPDATE products SET name=?,category_id=?,price_paise=?,stock=? WHERE shop_id=? AND id=?',...values,id);
+  }
+  await tx.commit();
+ }catch(err){if(!tx.closed)await tx.rollback();throw err}
+}

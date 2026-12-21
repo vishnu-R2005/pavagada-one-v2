@@ -34,3 +34,5 @@
 .shell article label{margin-top:6px}
 .shell input,.shell select{max-width:100%}
 @media(max-width:680px){.shell nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:8px 0;position:static}.shell nav a{padding:10px 2px;text-align:center;font-size:14px}.shell .filters{grid-template-columns:minmax(0,1fr) auto}.shell .metrics{gap:8px}.shell .metrics a{padding:12px;font-size:13px}.shell article{padding:14px}.row b{min-width:0}.shell .hero{padding:16px}}
+
+.shell article form.editor{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:12px;align-items:end}.editor label{display:grid;gap:6px;min-width:0}.editor input,.editor select{width:100%;min-width:0}
